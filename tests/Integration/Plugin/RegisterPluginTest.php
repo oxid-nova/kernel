@@ -60,6 +60,31 @@ final class RegisterPluginTest extends TestCase
         self::assertCount(0, self::plugins());
     }
 
+    public function testEmptyManifestObjectIsAcceptedAndReturnedAsAnObject(): void
+    {
+        $api = Api::boot();
+        $certificate = $api->client('erp', 'plugins:write');
+        $body = '{"name":"acme/empty","version":"1.0.0","base_url":"https://merchant.internal","manifest":{}}';
+
+        $response = $api->send('POST', '/v1/plugins', $certificate, $api->token('erp', $certificate), $body);
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+        self::assertStringContainsString('"manifest":{}', (string) $response->getContent());
+        self::assertSame('', Contract::responseErrors('registerPlugin', $response));
+    }
+
+    public function testBaseUrlThatIsNotAUrlIsRefusedWithTheField(): void
+    {
+        $api = Api::boot();
+        $certificate = $api->client('erp', 'plugins:write');
+        $plugin = ['base_url' => 'not a url'] + self::PLUGIN;
+
+        $response = $api->send('POST', '/v1/plugins', $certificate, $api->token('erp', $certificate), $plugin);
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame(['/base_url'], array_column((array) Contract::body($response)['errors'], 'field'));
+    }
+
     public function testBodyThatIsNotJsonIsRefused(): void
     {
         $api = Api::boot();
