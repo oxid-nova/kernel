@@ -4,65 +4,52 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Tests\Support;
 
-use Composer\InstalledVersions;
-use Opis\JsonSchema\Errors\ErrorFormatter;
-use Opis\JsonSchema\Validator;
-use RuntimeException;
-use stdClass;
+use OxidNova\PlatformContracts\Api\MerchantApi;
+use OxidNova\PlatformContracts\Api\SchemaError;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Yaml\Yaml;
 
 /**
- * Checks a response of the kernel against the public contracts of oxid-nova/platform-contracts.
+ * Checks a response of the kernel against the public contracts, with the reader of oxid-nova/platform-contracts.
  */
 final class Contract
 {
-    private const string BASE_URI = 'https://contracts.oxid-nova.invalid/';
-
     /**
-     * @return string the violations of the JSON body against the response schema of the operation; empty when valid
+     * @return string the errors of the body against the schema of the operation and the status; empty when valid
      */
-    public static function violationsOfResponse(string $path, string $method, Response $response): string
+    public static function responseErrors(string $operationId, Response $response): string
     {
-        $status = (string) $response->getStatusCode();
-        $schema = self::openApi();
-        foreach (['paths', $path, $method, 'responses', $status, 'content', 'application/json', 'schema'] as $key) {
-            $schema = $schema instanceof stdClass ? ($schema->{$key} ?? null) : null;
-        }
-        if (!$schema instanceof stdClass) {
-            throw new RuntimeException(sprintf('The contract has no %s %s with status %s.', $method, $path, $status));
-        }
+        $errors = MerchantApi::version1()->responseErrors($operationId, $response->getStatusCode(), self::body($response));
 
-        return self::violations($response, $schema);
+        return self::text($errors);
     }
 
     /**
-     * @return string the violations of the body against "schemas/common/error.json"; empty when valid
+     * @return string the errors of the body against the problem details schema; empty when valid
      */
-    public static function violationsOfProblem(Response $response): string
+    public static function problemErrors(Response $response): string
     {
-        return self::violations($response, self::BASE_URI . 'schemas/common/error.json');
+        if ($response->headers->get('Content-Type') !== 'application/problem+json') {
+            return 'Content-Type is ' . $response->headers->get('Content-Type');
+        }
+
+        return self::text(MerchantApi::version1()->problemErrors(self::body($response)));
     }
 
-    private static function violations(Response $response, stdClass|string $schema): string
+    /**
+     * @return array<array-key, mixed>
+     */
+    public static function body(Response $response): array
     {
-        $validator = new Validator();
-        $validator->resolver()?->registerPrefix(self::BASE_URI, self::root());
-        $body = json_decode((string) $response->getContent(), false, 512, JSON_THROW_ON_ERROR);
-        $error = $validator->validate($body, $schema)->error();
+        $body = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
-        return $error === null ? '' : (string) json_encode((new ErrorFormatter())->format($error));
+        return is_array($body) ? $body : [];
     }
 
-    private static function openApi(): stdClass
+    /**
+     * @param list<SchemaError> $errors
+     */
+    private static function text(array $errors): string
     {
-        $document = Yaml::parseFile(self::root() . '/openapi/merchant-api.v1.yaml', Yaml::PARSE_OBJECT_FOR_MAP);
-
-        return $document instanceof stdClass ? $document : throw new RuntimeException('The OpenAPI file is empty.');
-    }
-
-    private static function root(): string
-    {
-        return (string) InstalledVersions::getInstallPath('oxid-nova/platform-contracts');
+        return implode('; ', array_map(static fn (SchemaError $e): string => $e->pointer . ': ' . $e->message, $errors));
     }
 }

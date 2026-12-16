@@ -26,7 +26,7 @@ final class ProblemDetailsTest extends TestCase
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
-        self::assertSame('', Contract::violationsOfProblem($response));
+        self::assertSame('', Contract::problemErrors($response));
         self::assertStringNotContainsString('nothing-here', (string) $response->getContent());
         self::assertStringNotContainsString('4711', (string) $response->getContent());
     }
@@ -37,7 +37,7 @@ final class ProblemDetailsTest extends TestCase
 
         self::assertSame(405, $response->getStatusCode());
         self::assertSame('GET', $response->headers->get('Allow'));
-        self::assertSame('', Contract::violationsOfProblem($response));
+        self::assertSame('', Contract::problemErrors($response));
     }
 
     public function testPathWithoutTheVersionPrefixIsNotServed(): void

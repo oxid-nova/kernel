@@ -30,7 +30,7 @@ final class HealthEndpointTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('application/json', $response->headers->get('Content-Type'));
-        self::assertSame('', Contract::violationsOfResponse('/health', 'get', $response));
+        self::assertSame('', Contract::responseErrors('getHealth', $response));
         $body = self::body($response);
         self::assertSame('healthy', $body['status']);
         self::assertSame(['v1'], $body['api_versions']);
@@ -48,7 +48,7 @@ final class HealthEndpointTest extends TestCase
         $response = $this->health(FixtureProject::create()->withModule(EmptyModule::class));
 
         self::assertSame('3.4.0', self::body($response)['domain_version']);
-        self::assertSame('', Contract::violationsOfResponse('/health', 'get', $response));
+        self::assertSame('', Contract::responseErrors('getHealth', $response));
     }
 
     public function testRuntimeIsUnhealthyWhenTheDatabaseDoesNotAnswer(): void
@@ -59,7 +59,7 @@ final class HealthEndpointTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('unhealthy', self::body($response)['status']);
-        self::assertSame('', Contract::violationsOfResponse('/health', 'get', $response));
+        self::assertSame('', Contract::responseErrors('getHealth', $response));
     }
 
     public function testRuntimeIsUnhealthyUntilTheMigrationsAreComplete(): void

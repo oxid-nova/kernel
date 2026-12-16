@@ -32,7 +32,7 @@ final class ProblemDetailsListenerTest extends TestCase
         self::assertNotNull($response);
         self::assertSame(500, $response->getStatusCode());
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
-        self::assertSame('', Contract::violationsOfProblem($response));
+        self::assertSame('', Contract::problemErrors($response));
         self::assertSame(
             ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500],
             json_decode((string) $response->getContent(), true),
