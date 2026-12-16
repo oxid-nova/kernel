@@ -87,14 +87,10 @@ final class ClientRegistryTest extends TestCase
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array<string, string|int|null>>
      */
     private static function clients(): array
     {
-        $connection = TestDatabase::connect();
-        $rows = $connection->fetchAllAssociative('SELECT * FROM kernel_clients');
-        $connection->close();
-
-        return $rows;
+        return TestDatabase::rows('SELECT * FROM kernel_clients');
     }
 }

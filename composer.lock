@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "7c0bec4ac37714addde347c9f49afb1a",
+    "content-hash": "0fa0f4d1d801f33ba6ac575d97067e40",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -622,12 +622,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/platform-contracts.git",
-                "reference": "6b289abfd649266e9d3105b7bc69b44e4b2ac9c1"
+                "reference": "4c5714381d4754e3a30cd5faef90e4056e001915"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/6b289abfd649266e9d3105b7bc69b44e4b2ac9c1",
-                "reference": "6b289abfd649266e9d3105b7bc69b44e4b2ac9c1",
+                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/4c5714381d4754e3a30cd5faef90e4056e001915",
+                "reference": "4c5714381d4754e3a30cd5faef90e4056e001915",
                 "shasum": ""
             },
             "require": {
@@ -691,7 +691,7 @@
                 "source": "https://github.com/oxid-nova/platform-contracts/tree/sprint-04-auth",
                 "issues": "https://github.com/oxid-nova/platform-contracts/issues"
             },
-            "time": "2026-12-16T20:46:46+00:00"
+            "time": "2026-12-16T20:54:17+00:00"
         },
         {
             "name": "psr/cache",
@@ -3540,16 +3540,16 @@
         },
         {
             "name": "oxid-nova/quality",
-            "version": "1.2.0",
+            "version": "dev-sprint-04-gate",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/quality.git",
-                "reference": "73b671fc30f2ecc66ef1406ccf6a48b11a29a6db"
+                "reference": "a07ad5163bedf46f1186f4244497d903e7131f60"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/73b671fc30f2ecc66ef1406ccf6a48b11a29a6db",
-                "reference": "73b671fc30f2ecc66ef1406ccf6a48b11a29a6db",
+                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/a07ad5163bedf46f1186f4244497d903e7131f60",
+                "reference": "a07ad5163bedf46f1186f4244497d903e7131f60",
                 "shasum": ""
             },
             "require": {
@@ -3581,10 +3581,10 @@
             ],
             "description": "Shared quality gate of the oxid-nova packages: rule sets, the gate script, the dependency gate and the repository template.",
             "support": {
-                "source": "https://github.com/oxid-nova/quality/tree/tools-2",
+                "source": "https://github.com/oxid-nova/quality/tree/sprint-04-gate",
                 "issues": "https://github.com/oxid-nova/quality/issues"
             },
-            "time": "2026-12-16T19:17:55+00:00"
+            "time": "2026-12-16T20:59:59+00:00"
         },
         {
             "name": "pdepend/pdepend",
@@ -5668,7 +5668,8 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "oxid-nova/platform-contracts": 20
+        "oxid-nova/platform-contracts": 20,
+        "oxid-nova/quality": 20
     },
     "prefer-stable": false,
     "prefer-lowest": false,

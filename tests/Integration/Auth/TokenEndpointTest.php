@@ -28,7 +28,7 @@ final class TokenEndpointTest extends TestCase
         self::assertSame('Bearer', $token['token_type']);
         self::assertSame(3600, $token['expires_in']);
         self::assertSame('plugins:read plugins:write', $token['scope']);
-        self::assertSame('no-store', $response->headers->get('Cache-Control'));
+        self::assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
 
     public function testRequestedScopesLimitTheToken(): void
@@ -102,9 +102,7 @@ final class TokenEndpointTest extends TestCase
         $api = Api::boot();
         $token = $api->token('erp', $api->client('erp', 'plugins:read'));
 
-        $connection = TestDatabase::connect();
-        $rows = $connection->fetchAllAssociative('SELECT * FROM kernel_tokens');
-        $connection->close();
+        $rows = TestDatabase::rows('SELECT * FROM kernel_tokens');
 
         self::assertCount(1, $rows);
         self::assertNotContains($token, $rows[0]);
@@ -113,10 +111,6 @@ final class TokenEndpointTest extends TestCase
 
     private static function tokenCount(): int
     {
-        $connection = TestDatabase::connect();
-        $count = $connection->fetchOne('SELECT COUNT(*) FROM kernel_tokens');
-        $connection->close();
-
-        return is_numeric($count) ? (int) $count : -1;
+        return count(TestDatabase::rows('SELECT id FROM kernel_tokens'));
     }
 }

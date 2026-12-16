@@ -9,7 +9,8 @@ use OxidNova\Kernel\Tests\Support\Contract;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
 use OxidNova\PlatformContracts\Api\MerchantApi;
 use PHPUnit\Framework\TestCase;
-use Symfony\Component\Routing\RouterInterface;
+use Symfony\Component\Config\FileLocator;
+use Symfony\Component\Routing\Loader\PhpFileLoader;
 
 /**
  * The "security" block of each operation in the OpenAPI file decides what a caller must show. The kernel
@@ -104,10 +105,9 @@ final class ScopeEnforcementTest extends TestCase
 
     public function testRoutesOfTheKernelAreTheOperationsOfTheContract(): void
     {
-        $router = Api::boot()->kernel->getContainer()->get('router');
-        self::assertInstanceOf(RouterInterface::class, $router);
+        $loader = new PhpFileLoader(new FileLocator());
         $routes = [];
-        foreach ($router->getRouteCollection() as $name => $route) {
+        foreach ($loader->load(dirname(__DIR__, 3) . '/config/routes.php') as $name => $route) {
             $routes[$name] = implode(',', $route->getMethods()) . ' ' . $route->getPath();
         }
         $operations = [];

@@ -28,7 +28,7 @@
         "symfony/runtime": "^8.2"
     },
     "require-dev": {
-        "oxid-nova/quality": "^1.2"
+        "oxid-nova/quality": "dev-sprint-04-gate"
     },
     "bin": [
         "bin/kernel"

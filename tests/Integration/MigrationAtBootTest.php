@@ -13,13 +13,11 @@ use OxidNova\Kernel\Tests\Fixtures\Module\MigratingModule;
 use OxidNova\Kernel\Tests\Support\FixtureProject;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
 use PHPUnit\Framework\TestCase;
-use Symfony\Bundle\FrameworkBundle\Console\Application;
-use Symfony\Component\Console\Tester\ApplicationTester;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
  * The container start runs "kernel:migrate" before the web server. The command applies the migrations of
- * the domain modules. A failure ends the command with an error, so the runtime does not start.
+ * the kernel and of the domain modules. A failure ends the command with an error, so the runtime does not start.
  */
 final class MigrationAtBootTest extends TestCase
 {
@@ -35,7 +33,8 @@ final class MigrationAtBootTest extends TestCase
 
         $output = $this->migrate($project);
 
-        self::assertStringContainsString('1 migration', $output);
+        // The migration of the kernel tables and the migration of the module.
+        self::assertStringContainsString('2 migrations', $output);
         self::assertTrue(TestDatabase::hasTable('fixture_item'));
         $health = $project->kernel()->handle(Request::create('/v1/health'));
         self::assertStringContainsString('"status":"healthy"', (string) $health->getContent());
@@ -49,9 +48,10 @@ final class MigrationAtBootTest extends TestCase
         self::assertStringContainsString('0 migrations', $this->migrate($project));
     }
 
-    public function testRuntimeWithoutMigrationsBoots(): void
+    public function testRuntimeWithoutDomainModulesGetsTheTablesOfTheKernel(): void
     {
-        self::assertStringContainsString('0 migrations', $this->migrate(FixtureProject::create()));
+        self::assertStringContainsString('1 migration applied', $this->migrate(FixtureProject::create()));
+        self::assertTrue(TestDatabase::hasTable('kernel_plugins'));
     }
 
     public function testFailedMigrationStopsTheBoot(): void
@@ -97,13 +97,6 @@ final class MigrationAtBootTest extends TestCase
      */
     private function migrate(FixtureProject $project): string
     {
-        $application = new Application($project->kernel());
-        $application->setAutoExit(false);
-        $application->setCatchExceptions(false);
-        $tester = new ApplicationTester($application);
-
-        self::assertSame(0, $tester->run(['command' => 'kernel:migrate']));
-
-        return $tester->getDisplay();
+        return $project->migrate();
     }
 }

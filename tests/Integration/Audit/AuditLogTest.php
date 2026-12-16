@@ -27,7 +27,7 @@ final class AuditLogTest extends TestCase
 
         $entries = self::entries();
         self::assertSame(['createToken', 'registerPlugin', 'listPlugins'], array_column($entries, 'operation'));
-        self::assertSame([200, 201, 200], array_map(intval(...), array_column($entries, 'status')));
+        self::assertSame([200, 201, 200], array_column($entries, 'status'));
         self::assertSame(['erp', 'erp', 'erp'], array_column($entries, 'client_id'));
         self::assertNull($entries[0]['token_id']);
         self::assertNotNull($entries[1]['token_id']);
@@ -64,7 +64,7 @@ final class AuditLogTest extends TestCase
         $api->send('GET', '/v1/no-such-path', $certificate, $token);
 
         $entries = array_slice(self::entries(), 1);
-        self::assertSame([401, 403, 404], array_map(intval(...), array_column($entries, 'status')));
+        self::assertSame([401, 403, 404], array_column($entries, 'status'));
         self::assertSame(['listPlugins', 'listPlugins', null], array_column($entries, 'operation'));
         self::assertSame([null, 'erp', null], array_column($entries, 'client_id'));
     }
@@ -94,14 +94,10 @@ final class AuditLogTest extends TestCase
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array<string, string|int|null>>
      */
     private static function entries(): array
     {
-        $connection = TestDatabase::connect();
-        $rows = $connection->fetchAllAssociative('SELECT * FROM kernel_audit_log ORDER BY id');
-        $connection->close();
-
-        return $rows;
+        return TestDatabase::rows('SELECT * FROM kernel_audit_log ORDER BY id');
     }
 }

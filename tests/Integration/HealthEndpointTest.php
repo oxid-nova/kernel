@@ -55,7 +55,7 @@ final class HealthEndpointTest extends TestCase
     {
         TestDatabase::giveToKernel(TestDatabase::unreachableUrl());
 
-        $response = $this->health(FixtureProject::create());
+        $response = FixtureProject::create()->kernel()->handle(Request::create('/v1/health'));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('unhealthy', self::body($response)['status']);
@@ -64,14 +64,18 @@ final class HealthEndpointTest extends TestCase
 
     public function testRuntimeIsUnhealthyUntilTheMigrationsAreComplete(): void
     {
-        $response = $this->health(FixtureProject::create()->withModule(MigratingModule::class));
+        $project = FixtureProject::create()->withModule(MigratingModule::class);
+
+        $response = $project->kernel()->handle(Request::create('/v1/health'));
 
         self::assertSame('unhealthy', self::body($response)['status']);
     }
 
     public function testRuntimeGetsANewConnectionWhenTheDatabaseClosedTheOldOne(): void
     {
-        $kernel = FixtureProject::create()->kernel();
+        $project = FixtureProject::create();
+        $project->migrate();
+        $kernel = $project->kernel();
         self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
 
         self::closeEachOtherConnection();
@@ -79,8 +83,13 @@ final class HealthEndpointTest extends TestCase
         self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
     }
 
+    /**
+     * The health of a runtime whose container start applied the migrations.
+     */
     private function health(FixtureProject $project): Response
     {
+        $project->migrate();
+
         return $project->kernel()->handle(Request::create('/v1/health'));
     }
 

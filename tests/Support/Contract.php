@@ -18,9 +18,9 @@ final class Contract
      */
     public static function responseErrors(string $operationId, Response $response): string
     {
-        $errors = MerchantApi::version1()->responseErrors($operationId, $response->getStatusCode(), self::body($response));
+        $status = $response->getStatusCode();
 
-        return self::text($errors);
+        return self::text(MerchantApi::version1()->responseErrors($operationId, $status, self::body($response)));
     }
 
     /**
@@ -50,6 +50,8 @@ final class Contract
      */
     private static function text(array $errors): string
     {
-        return implode('; ', array_map(static fn (SchemaError $e): string => $e->pointer . ': ' . $e->message, $errors));
+        $lines = array_map(static fn (SchemaError $error): string => $error->pointer . ': ' . $error->message, $errors);
+
+        return implode('; ', $lines);
     }
 }

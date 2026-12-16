@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OxidNova\Kernel\Audit;
+
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception as DatabaseFailure;
+use OxidNova\Kernel\Api\OperationCatalog;
+use OxidNova\Kernel\Auth\Caller;
+use OxidNova\Kernel\Database\UtcTime;
+use Psr\Log\LoggerInterface;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Event\ResponseEvent;
+
+/**
+ * Writes one entry for each API call (section 16.3.3 rule 13): the request ID, the client, the token, the
+ * operation and the status. Identifiers only: no body, no token value, no certificate.
+ *
+ * A call to an operation that the contract declares without security (the health check) is not a call of a
+ * client and has no entry. An entry that cannot be written fails the request: no call without a record.
+ */
+final readonly class AuditLog
+{
+    private const string HEADER = 'X-Request-Id';
+
+    public function __construct(
+        private Connection $connection,
+        private OperationCatalog $operations,
+        private LoggerInterface $logger,
+    ) {
+    }
+
+    public function __invoke(ResponseEvent $event): void
+    {
+        if (!$event->isMainRequest()) {
+            return;
+        }
+        $request = $event->getRequest();
+        $route = $request->attributes->get('_route');
+        $operation = $this->operations->find(is_string($route) ? $route : null);
+        if ($operation !== null && !$operation->needsClientCertificate) {
+            return;
+        }
+        $requestId = bin2hex(random_bytes(16));
+        try {
+            $this->write($requestId, $request, $operation?->id, $event->getResponse()->getStatusCode());
+        } catch (DatabaseFailure $failure) {
+            $this->logger->error('Audit log: the entry was not written ({class}).', ['class' => $failure::class]);
+            $event->setResponse(self::failure());
+        }
+        $event->getResponse()->headers->set(self::HEADER, $requestId);
+    }
+
+    private function write(string $requestId, Request $request, ?string $operationId, int $status): void
+    {
+        $caller = Caller::find($request);
+        $this->connection->insert('kernel_audit_log', [
+            'request_id' => $requestId,
+            'client_id' => $caller?->clientId,
+            'token_id' => $caller?->tokenId,
+            'operation' => $operationId,
+            'status' => $status,
+            'occurred_at' => UtcTime::toDatabase(UtcTime::now()),
+        ]);
+    }
+
+    private static function failure(): JsonResponse
+    {
+        $problem = ['type' => 'about:blank', 'title' => 'Internal Server Error', 'status' => 500];
+
+        return new JsonResponse($problem, 500, ['Content-Type' => 'application/problem+json']);
+    }
+}

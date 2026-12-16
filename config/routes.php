@@ -2,11 +2,29 @@
 
 declare(strict_types=1);
 
+use OxidNova\Kernel\Api\NotImplementedController;
+use OxidNova\Kernel\Auth\TokenController;
 use OxidNova\Kernel\Health\HealthController;
+use OxidNova\Kernel\Plugin\GetPluginController;
+use OxidNova\Kernel\Plugin\ListPluginsController;
+use OxidNova\Kernel\Plugin\RegisterPluginController;
+use OxidNova\PlatformContracts\Api\MerchantApi;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
-// The routes of the kernel. Each one is an operation of "openapi/merchant-api.v1.yaml"; the route name is
-// the operationId.
+// The routes of the kernel are the operations of "openapi/merchant-api.v1.yaml": method and path come from
+// the contract, and the route name is the operationId. This file names only the controller of each
+// operation that is implemented.
 return static function (RoutingConfigurator $routes): void {
-    $routes->add('getHealth', '/v1/health')->controller(HealthController::class)->methods(['GET']);
+    $controllers = [
+        'getHealth' => HealthController::class,
+        'createToken' => TokenController::class,
+        'registerPlugin' => RegisterPluginController::class,
+        'listPlugins' => ListPluginsController::class,
+        'getPlugin' => GetPluginController::class,
+    ];
+    foreach (MerchantApi::version1()->operations() as $operation) {
+        $routes->add($operation->id, '/v1' . $operation->path)
+            ->methods([$operation->method])
+            ->controller($controllers[$operation->id] ?? NotImplementedController::class);
+    }
 };

@@ -6,6 +6,8 @@ namespace OxidNova\Kernel\Tests\Support;
 
 use OxidNova\Kernel\Kernel;
 use RuntimeException;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+use Symfony\Component\Console\Tester\ApplicationTester;
 
 /**
  * A throwaway runtime project in the temporary directory: the "composer.json" of a runtime image and the
@@ -61,6 +63,24 @@ final class FixtureProject
     public function withModule(string $class, string $package = 'oxid-nova/domain-fixture'): self
     {
         return $this->withRequiredPackage($package, '3.4.0', ['oxid-nova' => ['module' => $class]]);
+    }
+
+    /**
+     * Runs "kernel:migrate" as the container start does.
+     *
+     * @return string the output of the command
+     */
+    public function migrate(): string
+    {
+        $application = new Application($this->kernel());
+        $application->setAutoExit(false);
+        $application->setCatchExceptions(false);
+        $tester = new ApplicationTester($application);
+        if ($tester->run(['command' => 'kernel:migrate']) !== 0) {
+            throw new RuntimeException('The migration failed: ' . $tester->getDisplay());
+        }
+
+        return $tester->getDisplay();
     }
 
     public function kernel(): Kernel

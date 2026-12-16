@@ -25,10 +25,10 @@ final readonly class Api
     {
         TestDatabase::reset();
         TestDatabase::giveToKernel(TestDatabase::url());
-        $api = new self(FixtureProject::create()->kernel());
-        $api->console(['command' => 'kernel:migrate']);
+        $project = FixtureProject::create();
+        $project->migrate();
 
-        return $api;
+        return new self($project->kernel());
     }
 
     /**
@@ -86,7 +86,9 @@ final readonly class Api
         $form = ['grant_type' => 'client_credentials', 'client_id' => $clientId];
         $form += $scope === null ? [] : ['scope' => $scope];
 
-        return $this->handle(Request::create('/v1/oauth/token', 'POST', $form, [], [], self::server($certificate, null)));
+        $server = self::server($certificate, null);
+
+        return $this->handle(Request::create('/v1/oauth/token', 'POST', $form, [], [], $server));
     }
 
     /**

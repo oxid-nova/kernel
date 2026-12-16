@@ -55,7 +55,8 @@ final class RegisterPluginTest extends TestCase
 
         self::assertSame(422, $response->getStatusCode());
         self::assertSame('', Contract::problemErrors($response));
-        self::assertContains('/manifest/hooks/0/hook', array_column((array) Contract::body($response)['errors'], 'field'));
+        $fields = array_column((array) Contract::body($response)['errors'], 'field');
+        self::assertContains('/manifest/hooks/0/hook', $fields);
         self::assertCount(0, self::plugins());
     }
 
@@ -138,21 +139,19 @@ final class RegisterPluginTest extends TestCase
         $certificate = $api->client('erp', 'plugins:write');
         $token = $api->token('erp', $certificate);
 
-        $response = $api->send('POST', '/v1/plugins', $certificate, $token, self::PLUGIN, ['Idempotency-Key' => 'short']);
+        $key = ['Idempotency-Key' => 'short'];
+
+        $response = $api->send('POST', '/v1/plugins', $certificate, $token, self::PLUGIN, $key);
 
         self::assertSame(422, $response->getStatusCode());
         self::assertCount(0, self::plugins());
     }
 
     /**
-     * @return list<array<string, mixed>>
+     * @return list<array<string, string|int|null>>
      */
     private static function plugins(): array
     {
-        $connection = TestDatabase::connect();
-        $rows = $connection->fetchAllAssociative('SELECT * FROM kernel_plugins');
-        $connection->close();
-
-        return $rows;
+        return TestDatabase::rows('SELECT * FROM kernel_plugins');
     }
 }
