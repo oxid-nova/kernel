@@ -2,6 +2,26 @@
 
 Tier 1 of the commerce platform: API gateway, authentication, plugin registry, hook router, event bus adapter and DI container. No business logic.
 
+## What is here
+
+| Path | Content |
+| ---- | ------- |
+| `src/Kernel.php` | The kernel. It loads `config/services.php`, `config/routes.php` and the domain modules of the runtime. |
+| `src/Module` | Finds the domain modules in the `composer.json` of the runtime. |
+| `src/Health`, `src/Problem` | `GET /v1/health` and the RFC 9457 error responses. |
+| `src/Database`, `src/Migration` | The connection (MySQL or PostgreSQL, selected by `DATABASE_URL`) and the migrations at start. |
+| `public/index.php`, `bin/kernel` | Worker script for FrankenPHP and the console (`vendor/bin/kernel kernel:migrate`). |
+| `docker/` | The image `kernel-base`. The package `oxid-nova/platform` builds the runtime image on it. |
+| `tests/container-dump.php` | Writes the service container for the dead-code gate (`extra.oxid-nova.container-dump`). |
+
+The integration tests need a database. `DATABASE_URL` selects it (`.env.dist`); run them on MySQL and on
+PostgreSQL. `bin/dev-databases.sh up` in the repository `oxid-nova/docs` starts both.
+
+```sh
+DATABASE_URL=mysql://nova:nova@127.0.0.1:3306/nova ./bin/pre-commit-check.sh --full
+DATABASE_URL=postgresql://nova:nova@127.0.0.1:5432/nova ./bin/pre-commit-check.sh --full
+```
+
 ## Development
 
 Docker is the only tool that the host needs.

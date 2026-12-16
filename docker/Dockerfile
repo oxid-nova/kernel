@@ -16,6 +16,7 @@ COPY --from=composer /usr/bin/composer /usr/local/bin/composer
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY php.ini /usr/local/etc/php/conf.d/platform.ini
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/platform-entrypoint
+COPY --chmod=0755 healthcheck.sh /usr/local/bin/platform-healthcheck
 
 # Worker limits: start values, provisional until the load test of open item O-06. Each one is configuration.
 #   FRANKENPHP_LOOP_MAX      a worker restarts after this number of requests
@@ -37,6 +38,9 @@ ENV APP_ENV=prod \
 USER platform
 WORKDIR /app
 EXPOSE 8080
+
+# Liveness. The deployment adds the readiness check: platform-healthcheck ready
+HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 CMD ["platform-healthcheck", "live"]
 
 ENTRYPOINT ["platform-entrypoint"]
 CMD ["server"]
