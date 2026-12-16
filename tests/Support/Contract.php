@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OxidNova\Kernel\Tests\Support;
+
+use Composer\InstalledVersions;
+use Opis\JsonSchema\Errors\ErrorFormatter;
+use Opis\JsonSchema\Validator;
+use RuntimeException;
+use stdClass;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Yaml\Yaml;
+
+/**
+ * Checks a response of the kernel against the public contracts of oxid-nova/platform-contracts.
+ */
+final class Contract
+{
+    private const string BASE_URI = 'https://contracts.oxid-nova.invalid/';
+
+    /**
+     * @return string the violations of the JSON body against the response schema of the operation; empty when valid
+     */
+    public static function violationsOfResponse(string $path, string $method, Response $response): string
+    {
+        $operation = self::openApi()->paths->{$path}->{$method} ?? null;
+        $schema = $operation?->responses->{(string) $response->getStatusCode()}->content->{'application/json'}->schema
+            ?? throw new RuntimeException(sprintf('The contract has no JSON response %d for %s %s.', $response->getStatusCode(), $method, $path));
+
+        return self::violations($response, $schema);
+    }
+
+    /**
+     * @return string the violations of the body against "schemas/common/error.json"; empty when valid
+     */
+    public static function violationsOfProblem(Response $response): string
+    {
+        return self::violations($response, self::BASE_URI . 'schemas/common/error.json');
+    }
+
+    private static function violations(Response $response, stdClass|string $schema): string
+    {
+        $validator = new Validator();
+        $validator->resolver()?->registerPrefix(self::BASE_URI, self::root());
+        $body = json_decode((string) $response->getContent(), false, 512, JSON_THROW_ON_ERROR);
+        $error = $validator->validate($body, $schema)->error();
+
+        return $error === null ? '' : (string) json_encode((new ErrorFormatter())->format($error));
+    }
+
+    private static function openApi(): stdClass
+    {
+        $document = Yaml::parseFile(self::root() . '/openapi/merchant-api.v1.yaml', Yaml::PARSE_OBJECT_FOR_MAP);
+
+        return $document instanceof stdClass ? $document : throw new RuntimeException('The OpenAPI file is empty.');
+    }
+
+    private static function root(): string
+    {
+        return (string) InstalledVersions::getInstallPath('oxid-nova/platform-contracts');
+    }
+}
