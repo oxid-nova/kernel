@@ -13,7 +13,7 @@ RUN install-php-extensions pdo_mysql pdo_pgsql intl opcache zip \
     && mkdir -p /app && chown platform:platform /app
 
 COPY --from=composer /usr/bin/composer /usr/local/bin/composer
-COPY Caddyfile /etc/caddy/Caddyfile
+COPY Caddyfile Caddyfile.without-mtls /etc/caddy/
 COPY php.ini /usr/local/etc/php/conf.d/platform.ini
 COPY --chmod=0755 entrypoint.sh /usr/local/bin/platform-entrypoint
 COPY --chmod=0755 healthcheck.sh /usr/local/bin/platform-healthcheck
@@ -37,7 +37,7 @@ ENV APP_ENV=prod \
 # Only /tmp is writable (a tmpfs of the deployment).
 USER platform
 WORKDIR /app
-EXPOSE 8080
+EXPOSE 8443
 
 # Liveness. The deployment adds the readiness check: platform-healthcheck ready
 HEALTHCHECK --interval=10s --timeout=3s --start-period=30s --retries=3 CMD ["platform-healthcheck", "live"]

@@ -71,6 +71,24 @@ final class HealthEndpointTest extends TestCase
         self::assertSame('unhealthy', self::body($response)['status']);
     }
 
+    /**
+     * The image is immutable: migrations that are complete stay complete while the worker lives. A worker
+     * computes the state of the migrations one time, not for each health request.
+     */
+    public function testWorkerDoesNotReadTheMigrationStateAgainAfterItWasComplete(): void
+    {
+        $project = FixtureProject::create();
+        $project->migrate();
+        $kernel = $project->kernel();
+        self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
+        $connection = TestDatabase::connect();
+        $connection->executeStatement('DROP TABLE kernel_migration_versions');
+        $connection->close();
+
+        self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
+        self::assertSame('unhealthy', self::body($project->kernel()->handle(Request::create('/v1/health')))['status']);
+    }
+
     public function testRuntimeGetsANewConnectionWhenTheDatabaseClosedTheOldOne(): void
     {
         $project = FixtureProject::create();
