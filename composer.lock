@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5b1bfd99e3cea347ebf20135df7ab1c5",
+    "content-hash": "d03f47e3ad825c8500cf99707af8230f",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -361,16 +361,16 @@
         },
         {
             "name": "oxid-nova/kernel-contracts",
-            "version": "dev-sprint-03-kernel",
+            "version": "0.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/kernel-contracts.git",
-                "reference": "ee3ceddbe04d1cae71304792dd0cb406f33fc025"
+                "reference": "534a3f901ab752757ab669be7271c93180356bb5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/kernel-contracts/zipball/ee3ceddbe04d1cae71304792dd0cb406f33fc025",
-                "reference": "ee3ceddbe04d1cae71304792dd0cb406f33fc025",
+                "url": "https://api.github.com/repos/oxid-nova/kernel-contracts/zipball/534a3f901ab752757ab669be7271c93180356bb5",
+                "reference": "534a3f901ab752757ab669be7271c93180356bb5",
                 "shasum": ""
             },
             "require": {
@@ -418,10 +418,10 @@
             ],
             "description": "PHP interfaces between the kernel and the domain modules.",
             "support": {
-                "source": "https://github.com/oxid-nova/kernel-contracts/tree/sprint-03-kernel",
+                "source": "https://github.com/oxid-nova/kernel-contracts/tree/0.1.0",
                 "issues": "https://github.com/oxid-nova/kernel-contracts/issues"
             },
-            "time": "2026-12-16T18:16:00+00:00"
+            "time": "2026-12-16T19:18:14+00:00"
         },
         {
             "name": "psr/cache",
@@ -3463,16 +3463,16 @@
         },
         {
             "name": "oxid-nova/quality",
-            "version": "dev-sprint-03-gate",
+            "version": "1.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/quality.git",
-                "reference": "b9bb9a4abea490e6b7d8b83377b61c14229c1a0f"
+                "reference": "73b671fc30f2ecc66ef1406ccf6a48b11a29a6db"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/b9bb9a4abea490e6b7d8b83377b61c14229c1a0f",
-                "reference": "b9bb9a4abea490e6b7d8b83377b61c14229c1a0f",
+                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/73b671fc30f2ecc66ef1406ccf6a48b11a29a6db",
+                "reference": "73b671fc30f2ecc66ef1406ccf6a48b11a29a6db",
                 "shasum": ""
             },
             "require": {
@@ -3504,10 +3504,10 @@
             ],
             "description": "Shared quality gate of the oxid-nova packages: rule sets, the gate script, the dependency gate and the repository template.",
             "support": {
-                "source": "https://github.com/oxid-nova/quality/tree/sprint-03-gate",
+                "source": "https://github.com/oxid-nova/quality/tree/tools-2",
                 "issues": "https://github.com/oxid-nova/quality/issues"
             },
-            "time": "2026-12-16T18:26:01+00:00"
+            "time": "2026-12-16T19:17:55+00:00"
         },
         {
             "name": "pdepend/pdepend",
@@ -5667,10 +5667,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "oxid-nova/kernel-contracts": 20,
-        "oxid-nova/quality": 20
-    },
+    "stability-flags": {},
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
