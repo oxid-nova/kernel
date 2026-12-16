@@ -2,6 +2,30 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.2.0 — 2026-12-16
+
+- Routes: the routes of the kernel are the operations of the OpenAPI file (`oxid-nova/platform-contracts`
+  1.1.0). An operation that this version does not implement answers 501, behind the same authentication.
+- Authentication: before each controller the kernel checks what the contract demands for the operation: the
+  client certificate, the access token, the scopes. 401 without valid credentials, 403 without the scope.
+- Client registry: the console command `client:create <client-id> <certificate.pem> --scope=…` creates an API
+  client. The kernel stores the SHA-256 fingerprint of the certificate, not the certificate.
+- `POST /v1/oauth/token` (`createToken`): client credentials without a secret. The certificate identifies the
+  client; `client_id` must name the client that owns it. Opaque token; only its hash is stored. A token is
+  valid for one hour (`PLATFORM_TOKEN_LIFETIME`, seconds; provisional) and only with the certificate of its client.
+- Plugin registry: `POST /v1/plugins` (`registerPlugin`, state `installed`, `Idempotency-Key`),
+  `GET /v1/plugins`, `GET /v1/plugins/{pluginId}`. A plugin belongs to the client that registers it.
+- Audit log: one entry for each API call with request ID, client, token ID, operation and status. The response
+  header `X-Request-Id` names the entry. An entry that cannot be written fails the request. The health check
+  has no entry.
+- First tables of the kernel: `kernel_clients`, `kernel_tokens`, `kernel_plugins`, `kernel_idempotency_keys`,
+  `kernel_audit_log`.
+- Image `kernel-base`: the API listens on port 8443 with mutual TLS (`PLATFORM_TLS_CERTIFICATE`,
+  `PLATFORM_TLS_KEY`, `PLATFORM_TLS_CLIENT_CA`). A second listener on `127.0.0.1:8080` serves only
+  `GET /v1/health` for the container health check. Without the three files the runtime does not start, unless
+  `PLATFORM_DEV_API_WITHOUT_MTLS=1` is set (development only; it gives no way around authentication).
+- Health: a worker computes the state of the migrations one time.
+
 ## 0.1.0 — 2026-12-16
 
 - The kernel boots: a Symfony kernel with one service container for the kernel and the domain modules.

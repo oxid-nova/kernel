@@ -8,6 +8,11 @@ Tier 1 of the commerce platform: API gateway, authentication, plugin registry, h
 | ---- | ------- |
 | `src/Kernel.php` | The kernel. It loads `config/services.php`, `config/routes.php` and the domain modules of the runtime. |
 | `src/Module` | Finds the domain modules in the `composer.json` of the runtime. |
+| `config/routes.php` | The routes: each operation of the OpenAPI file, with the controller of each implemented one. |
+| `src/Api` | The operations of the contract in compiled form, idempotency keys, the 501 controller. |
+| `src/Auth` | Client registry, token endpoint, the authenticator, the command `client:create`. |
+| `src/Plugin`, `src/Audit` | The plugin registry and the audit log. |
+| `src/Schema` | The migrations of the tables that the kernel owns. |
 | `src/Health`, `src/Problem` | `GET /v1/health` and the RFC 9457 error responses. |
 | `src/Database`, `src/Migration` | The connection (MySQL or PostgreSQL, selected by `DATABASE_URL`) and the migrations at start. |
 | `public/index.php`, `bin/kernel` | Worker script for FrankenPHP and the console (`vendor/bin/kernel kernel:migrate`). |
