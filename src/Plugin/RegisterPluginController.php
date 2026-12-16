@@ -56,11 +56,13 @@ final readonly class RegisterPluginController
     private function pluginOf(string $body): Plugin
     {
         try {
-            $data = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
+            // Decoded with objects for the check: as an array, an empty JSON object is the same as an empty list.
+            $document = json_decode($body, false, 64, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
             throw ApiProblem::unprocessable('The request body is not JSON.');
         }
-        $errors = $this->api->requestErrors(self::OPERATION, 'application/json', $data);
+        $errors = $this->api->requestErrors(self::OPERATION, 'application/json', $document);
+        $data = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
         if ($errors !== [] || !is_array($data)) {
             throw ApiProblem::invalid($errors);
         }

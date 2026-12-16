@@ -60,7 +60,11 @@ final class RegisterPluginTest extends TestCase
         self::assertCount(0, self::plugins());
     }
 
-    public function testEmptyManifestObjectIsAcceptedAndReturnedAsAnObject(): void
+    /**
+     * The manifest schema demands "api". The refusal must name that reason: an empty JSON object is an
+     * object, not a list.
+     */
+    public function testEmptyManifestObjectIsRefusedBecauseTheApiVersionIsMissing(): void
     {
         $api = Api::boot();
         $certificate = $api->client('erp', 'plugins:write');
@@ -68,9 +72,10 @@ final class RegisterPluginTest extends TestCase
 
         $response = $api->send('POST', '/v1/plugins', $certificate, $api->token('erp', $certificate), $body);
 
-        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
-        self::assertStringContainsString('"manifest":{}', (string) $response->getContent());
-        self::assertSame('', Contract::responseErrors('registerPlugin', $response));
+        self::assertSame(422, $response->getStatusCode());
+        $errors = (array) Contract::body($response)['errors'];
+        self::assertSame(['/manifest'], array_column($errors, 'field'));
+        self::assertStringContainsString('api', (string) json_encode(array_column($errors, 'message')));
     }
 
     public function testBaseUrlThatIsNotAUrlIsRefusedWithTheField(): void

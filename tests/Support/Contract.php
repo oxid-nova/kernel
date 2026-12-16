@@ -20,7 +20,7 @@ final class Contract
     {
         $status = $response->getStatusCode();
 
-        return self::text(MerchantApi::version1()->responseErrors($operationId, $status, self::body($response)));
+        return self::text(MerchantApi::version1()->responseErrors($operationId, $status, self::document($response)));
     }
 
     /**
@@ -32,7 +32,7 @@ final class Contract
             return 'Content-Type is ' . $response->headers->get('Content-Type');
         }
 
-        return self::text(MerchantApi::version1()->problemErrors(self::body($response)));
+        return self::text(MerchantApi::version1()->problemErrors(self::document($response)));
     }
 
     /**
@@ -43,6 +43,14 @@ final class Contract
         $body = json_decode((string) $response->getContent(), true, 512, JSON_THROW_ON_ERROR);
 
         return is_array($body) ? $body : [];
+    }
+
+    /**
+     * The body with objects for JSON objects: as an array, an empty JSON object is the same as an empty list.
+     */
+    private static function document(Response $response): mixed
+    {
+        return json_decode((string) $response->getContent(), false, 512, JSON_THROW_ON_ERROR);
     }
 
     /**
