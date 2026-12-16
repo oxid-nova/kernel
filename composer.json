@@ -7,14 +7,34 @@
         {
             "type": "vcs",
             "url": "https://github.com/oxid-nova/quality"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/oxid-nova/kernel-contracts"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/oxid-nova/platform-contracts"
         }
     ],
     "require": {
-        "php": "^8.4"
+        "php": "^8.4",
+        "doctrine/dbal": "^4.6",
+        "doctrine/migrations": "^3.10",
+        "oxid-nova/kernel-contracts": "^0.1",
+        "symfony/console": "^7.4",
+        "symfony/framework-bundle": "^7.4",
+        "symfony/runtime": "^8.2"
     },
     "require-dev": {
-        "oxid-nova/quality": "^1.0"
+        "opis/json-schema": "^2.6",
+        "oxid-nova/platform-contracts": "^1.0",
+        "oxid-nova/quality": "^1.2",
+        "symfony/yaml": "^8.1"
     },
+    "bin": [
+        "bin/kernel"
+    ],
     "autoload": {
         "psr-4": {
             "OxidNova\\Kernel\\": "src/"
@@ -34,6 +54,14 @@
         "test": "pre-commit-check --gate=unit --gate=integration"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {
+            "symfony/runtime": true
+        }
+    },
+    "extra": {
+        "oxid-nova": {
+            "container-dump": "tests/container-dump.php"
+        }
     }
 }
