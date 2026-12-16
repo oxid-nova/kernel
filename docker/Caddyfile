@@ -1,0 +1,21 @@
+# Web server of the platform runtime. Plain HTTP on port 8080 inside the private network; mutual TLS comes
+# with the authentication sprint. Each request goes to the worker script of the kernel.
+{
+	auto_https off
+	admin off
+	persist_config off
+	# Graceful shutdown: running requests get this time to end after the stop signal.
+	grace_period 25s
+
+	frankenphp {
+		worker {
+			file /app/vendor/oxid-nova/kernel/public/index.php
+			num {$PLATFORM_WORKER_COUNT}
+		}
+	}
+}
+
+:8080 {
+	root /app/vendor/oxid-nova/kernel/public
+	php_server
+}
