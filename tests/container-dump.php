@@ -15,4 +15,7 @@ $kernel = new Kernel(FixtureProject::create()->root, 'dev', true);
 $kernel->boot();
 $dump = $kernel->getContainer()->getParameter('debug.container.dump');
 
-exit(is_string($dump) && copy($dump, (string) $argv[1]) ? 0 : 1);
+$arguments = $_SERVER['argv'] ?? null;
+$target = is_array($arguments) ? ($arguments[1] ?? null) : null;
+
+exit(is_string($dump) && is_string($target) && copy($dump, $target) ? 0 : 1);
