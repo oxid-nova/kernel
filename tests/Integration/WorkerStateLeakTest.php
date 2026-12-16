@@ -11,6 +11,7 @@ use OxidNova\Kernel\Tests\Support\TestDatabase;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpKernel\KernelInterface;
+use Symfony\Component\HttpKernel\TerminableInterface;
 
 /**
  * Worker mode: one kernel handles many requests. The same request, sent two times to one kernel, gives
@@ -20,7 +21,7 @@ final class WorkerStateLeakTest extends TestCase
 {
     protected function setUp(): void
     {
-        putenv('DATABASE_URL=' . TestDatabase::url());
+        TestDatabase::giveToKernel(TestDatabase::url());
     }
 
     public function testSameRequestTwiceGivesTheSameResponse(): void
@@ -54,7 +55,7 @@ final class WorkerStateLeakTest extends TestCase
     {
         $request = Request::create('/v1/health');
         $response = $kernel->handle($request);
-        if ($kernel instanceof \Symfony\Component\HttpKernel\TerminableInterface) {
+        if ($kernel instanceof TerminableInterface) {
             $kernel->terminate($request, $response);
         }
         $headers = $response->headers->all();

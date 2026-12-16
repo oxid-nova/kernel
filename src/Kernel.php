@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OxidNova\Kernel;
+
+use Composer\InstalledVersions;
+use OxidNova\Kernel\Module\ModuleLoader;
+use OxidNova\KernelContracts\Module;
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+use Symfony\Component\Config\Loader\LoaderInterface;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpKernel\Kernel as SymfonyKernel;
+
+/**
+ * The kernel of the platform runtime (tier 1). It builds one service container from its own services and
+ * from the services of the domain modules that the "composer.json" of the runtime names.
+ */
+final class Kernel extends SymfonyKernel
+{
+    private const string PACKAGE = 'oxid-nova/kernel';
+
+    /**
+     * @param string $projectDirectory the directory of the runtime: its "composer.json" and "vendor"
+     */
+    public function __construct(private readonly string $projectDirectory, string $environment, bool $debug)
+    {
+        parent::__construct($environment, $debug);
+    }
+
+    /**
+     * The kernel of the Composer project in which this package is installed.
+     */
+    public static function ofInstalledProject(string $environment, bool $debug): self
+    {
+        return new self((string) realpath(InstalledVersions::getRootPackage()['install_path']), $environment, $debug);
+    }
+
+    public function getProjectDir(): string
+    {
+        return $this->projectDirectory;
+    }
+
+    public function registerBundles(): iterable
+    {
+        yield new FrameworkBundle();
+    }
+
+    public function registerContainerConfiguration(LoaderInterface $loader): void
+    {
+        $loader->load(dirname(__DIR__) . '/config/services.php');
+        $loader->load($this->registerModules(...));
+    }
+
+    /**
+     * A module that cannot be loaded stops the build of the container, and with it the boot.
+     */
+    private function registerModules(ContainerBuilder $container): void
+    {
+        $loader = new ModuleLoader($this->projectDirectory);
+        $modules = $loader->modules();
+        $paths = array_map(static fn (Module $module): array => $module->migrationPaths(), $modules);
+        $kernelVersion = (string) InstalledVersions::getPrettyVersion(self::PACKAGE);
+        $container->setParameter('oxid_nova.kernel_version', $kernelVersion);
+        $container->setParameter('oxid_nova.domain_version', $loader->domainVersion());
+        $container->setParameter('oxid_nova.migration_paths', array_merge([], ...$paths));
+        foreach ($modules as $module) {
+            $module->registerServices($container);
+        }
+    }
+}

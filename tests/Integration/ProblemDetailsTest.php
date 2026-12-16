@@ -17,7 +17,7 @@ final class ProblemDetailsTest extends TestCase
 {
     protected function setUp(): void
     {
-        putenv('DATABASE_URL=' . TestDatabase::url());
+        TestDatabase::giveToKernel(TestDatabase::url());
     }
 
     public function testUnknownPathIsAProblemWithStatus404(): void

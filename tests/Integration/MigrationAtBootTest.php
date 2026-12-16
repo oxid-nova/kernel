@@ -26,7 +26,7 @@ final class MigrationAtBootTest extends TestCase
     protected function setUp(): void
     {
         TestDatabase::reset();
-        putenv('DATABASE_URL=' . TestDatabase::url());
+        TestDatabase::giveToKernel(TestDatabase::url());
     }
 
     public function testFirstBootAppliesTheMigrationAndTheRuntimeIsHealthy(): void
@@ -85,7 +85,7 @@ final class MigrationAtBootTest extends TestCase
 
     public function testDsnOfAnUnsupportedEngineStopsTheBoot(): void
     {
-        putenv('DATABASE_URL=mariadb://nova:nova@127.0.0.1:3306/nova');
+        TestDatabase::giveToKernel('mariadb://nova:nova@127.0.0.1:3306/nova');
 
         $this->expectException(UnsupportedDatabase::class);
 

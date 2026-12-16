@@ -24,9 +24,14 @@ final class Contract
      */
     public static function violationsOfResponse(string $path, string $method, Response $response): string
     {
-        $operation = self::openApi()->paths->{$path}->{$method} ?? null;
-        $schema = $operation?->responses->{(string) $response->getStatusCode()}->content->{'application/json'}->schema
-            ?? throw new RuntimeException(sprintf('The contract has no JSON response %d for %s %s.', $response->getStatusCode(), $method, $path));
+        $status = (string) $response->getStatusCode();
+        $schema = self::openApi();
+        foreach (['paths', $path, $method, 'responses', $status, 'content', 'application/json', 'schema'] as $key) {
+            $schema = $schema instanceof stdClass ? ($schema->{$key} ?? null) : null;
+        }
+        if (!$schema instanceof stdClass) {
+            throw new RuntimeException(sprintf('The contract has no %s %s with status %s.', $method, $path, $status));
+        }
 
         return self::violations($response, $schema);
     }

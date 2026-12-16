@@ -21,7 +21,7 @@ final class HealthEndpointTest extends TestCase
     protected function setUp(): void
     {
         TestDatabase::reset();
-        putenv('DATABASE_URL=' . TestDatabase::url());
+        TestDatabase::giveToKernel(TestDatabase::url());
     }
 
     public function testRuntimeWithAReachableDatabaseIsHealthy(): void
@@ -53,7 +53,7 @@ final class HealthEndpointTest extends TestCase
 
     public function testRuntimeIsUnhealthyWhenTheDatabaseDoesNotAnswer(): void
     {
-        putenv('DATABASE_URL=' . TestDatabase::unreachableUrl());
+        TestDatabase::giveToKernel(TestDatabase::unreachableUrl());
 
         $response = $this->health(FixtureProject::create());
 
@@ -85,7 +85,7 @@ final class HealthEndpointTest extends TestCase
     }
 
     /**
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     private static function body(Response $response): array
     {
@@ -107,6 +107,7 @@ final class HealthEndpointTest extends TestCase
             ? 'SELECT id FROM information_schema.processlist WHERE id <> CONNECTION_ID() AND user = CURRENT_USER()'
             : 'SELECT pid FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND usename = CURRENT_USER';
         foreach ($admin->fetchFirstColumn($others) as $id) {
+            self::assertIsNumeric($id);
             $admin->executeStatement($isMySql ? 'KILL ' . (int) $id : 'SELECT pg_terminate_backend(' . (int) $id . ')');
         }
         $admin->close();

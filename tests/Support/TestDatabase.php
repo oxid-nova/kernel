@@ -14,14 +14,28 @@ use RuntimeException;
  */
 final class TestDatabase
 {
+    /** The value of DATABASE_URL at the first call. A test can change the variable for the kernel after that. */
+    private static ?string $url = null;
+
     public static function url(): string
     {
+        if (self::$url !== null) {
+            return self::$url;
+        }
         $url = getenv('DATABASE_URL');
         if (!is_string($url) || $url === '') {
-            throw new RuntimeException('Set DATABASE_URL for the integration tests (see ./bin/dev-databases.sh in docs).');
+            throw new RuntimeException('Set DATABASE_URL for the integration tests (./bin/dev-databases.sh in docs).');
         }
 
-        return $url;
+        return self::$url = $url;
+    }
+
+    /**
+     * Sets the DSN that the next kernel reads, as the deployment does with the variable DATABASE_URL.
+     */
+    public static function giveToKernel(string $url): void
+    {
+        $_SERVER['DATABASE_URL'] = $_ENV['DATABASE_URL'] = $url;
     }
 
     /**

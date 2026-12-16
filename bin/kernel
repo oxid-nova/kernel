@@ -1,0 +1,16 @@
+#!/usr/bin/env php
+<?php
+
+// The console of the platform runtime. The container start runs "kernel:migrate" with it.
+// Run it through the Composer proxy of the runtime project: vendor/bin/kernel <command>
+
+declare(strict_types=1);
+
+use OxidNova\Kernel\Kernel;
+use Symfony\Bundle\FrameworkBundle\Console\Application;
+
+require_once dirname((string) $_composer_autoload_path) . '/autoload_runtime.php';
+
+return static fn (array $context): Application => new Application(
+    Kernel::ofInstalledProject((string) $context['APP_ENV'], (bool) $context['APP_DEBUG']),
+);

@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "bdb26a5a508d0f4016d563c2969cebad",
+    "content-hash": "5b1bfd99e3cea347ebf20135df7ab1c5",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -3463,16 +3463,16 @@
         },
         {
             "name": "oxid-nova/quality",
-            "version": "1.0.0",
+            "version": "dev-sprint-03-gate",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/quality.git",
-                "reference": "454677a874e8584ef7afd797598a0de23eb260f5"
+                "reference": "b9bb9a4abea490e6b7d8b83377b61c14229c1a0f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/454677a874e8584ef7afd797598a0de23eb260f5",
-                "reference": "454677a874e8584ef7afd797598a0de23eb260f5",
+                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/b9bb9a4abea490e6b7d8b83377b61c14229c1a0f",
+                "reference": "b9bb9a4abea490e6b7d8b83377b61c14229c1a0f",
                 "shasum": ""
             },
             "require": {
@@ -3504,10 +3504,10 @@
             ],
             "description": "Shared quality gate of the oxid-nova packages: rule sets, the gate script, the dependency gate and the repository template.",
             "support": {
-                "source": "https://github.com/oxid-nova/quality/tree/tools-1",
+                "source": "https://github.com/oxid-nova/quality/tree/sprint-03-gate",
                 "issues": "https://github.com/oxid-nova/quality/issues"
             },
-            "time": "2026-12-16T15:27:45+00:00"
+            "time": "2026-12-16T18:26:01+00:00"
         },
         {
             "name": "pdepend/pdepend",
@@ -5668,7 +5668,8 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "oxid-nova/kernel-contracts": 20
+        "oxid-nova/kernel-contracts": 20,
+        "oxid-nova/quality": 20
     },
     "prefer-stable": false,
     "prefer-lowest": false,

@@ -64,9 +64,10 @@ final class ProblemDetailsListenerTest extends TestCase
     {
         $response = $this->handle(new MethodNotAllowedHttpException(['GET']))->getResponse();
 
-        self::assertSame(405, $response?->getStatusCode());
-        self::assertSame('GET', $response?->headers->get('Allow'));
-        self::assertSame('application/problem+json', $response?->headers->get('Content-Type'));
+        self::assertNotNull($response);
+        self::assertSame(405, $response->getStatusCode());
+        self::assertSame('GET', $response->headers->get('Allow'));
+        self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
     }
 
     private function handle(\Throwable $failure): ExceptionEvent
