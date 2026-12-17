@@ -41,6 +41,14 @@ final class ApiProblem extends HttpException
         return new self(400, $detail);
     }
 
+    /**
+     * The request does not fit the current state of the resource.
+     */
+    public static function conflict(string $detail): self
+    {
+        return new self(409, $detail);
+    }
+
     public static function notImplemented(): self
     {
         return new self(501, 'This version of the platform does not implement the operation.');

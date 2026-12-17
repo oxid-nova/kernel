@@ -7,7 +7,7 @@ namespace OxidNova\Kernel\Auth;
 use DateTimeImmutable;
 
 /**
- * A stored access token with the certificate of its client.
+ * A stored access token with the certificate of its client, and whether that client is active.
  */
 final readonly class AccessToken
 {
@@ -20,15 +20,18 @@ final readonly class AccessToken
         public string $certificateFingerprint,
         public array $scopes,
         public DateTimeImmutable $expiresAt,
+        public bool $clientIsActive,
     ) {
     }
 
     /**
-     * A token is valid only together with the certificate of the client that it was issued to.
+     * A token is valid only together with the certificate of the client that it was issued to, and only
+     * while that client is active.
      */
     public function isValidFor(?string $fingerprint, DateTimeImmutable $now): bool
     {
-        return $fingerprint !== null
+        return $this->clientIsActive
+            && $fingerprint !== null
             && hash_equals($this->certificateFingerprint, $fingerprint)
             && $this->expiresAt > $now;
     }

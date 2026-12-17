@@ -19,10 +19,15 @@ use OxidNova\Kernel\Health\HealthCheck;
 use OxidNova\Kernel\Health\HealthController;
 use OxidNova\Kernel\Migration\MigrateCommand;
 use OxidNova\Kernel\Migration\Migrator;
+use OxidNova\Kernel\Plugin\DisablePluginController;
+use OxidNova\Kernel\Plugin\EnablePluginController;
 use OxidNova\Kernel\Plugin\GetPluginController;
 use OxidNova\Kernel\Plugin\ListPluginsController;
+use OxidNova\Kernel\Plugin\PluginLifecycle;
 use OxidNova\Kernel\Plugin\PluginRegistry;
 use OxidNova\Kernel\Plugin\RegisterPluginController;
+use OxidNova\Kernel\Plugin\UninstallGuard;
+use OxidNova\Kernel\Plugin\UninstallPluginController;
 use OxidNova\Kernel\Problem\ProblemDetailsListener;
 use OxidNova\PlatformContracts\Api\MerchantApi;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -68,6 +73,11 @@ return static function (ContainerConfigurator $container): void {
     $services->set(RegisterPluginController::class)->public();
     $services->set(ListPluginsController::class)->public();
     $services->set(GetPluginController::class)->public();
+    $services->set(UninstallGuard::class);
+    $services->set(PluginLifecycle::class);
+    $services->set(EnablePluginController::class)->public();
+    $services->set(DisablePluginController::class)->public();
+    $services->set(UninstallPluginController::class)->public();
 
     $services->set(AuditLog::class)->tag('kernel.event_listener', ['event' => 'kernel.response']);
 

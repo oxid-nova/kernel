@@ -40,6 +40,7 @@ final readonly class RegisterPluginController
             return $first->toResponse();
         }
         $plugin = $this->pluginOf($body);
+        $request->attributes->set(Plugin::REQUEST_ATTRIBUTE, $plugin->id);
         $result = $this->connection->transactional(function () use ($clientId, $key, $body, $plugin): StoredResponse {
             $this->plugins->register($clientId, $plugin);
             $result = new StoredResponse(201, json_encode($plugin->toContract(), JSON_THROW_ON_ERROR));

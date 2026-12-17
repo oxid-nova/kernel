@@ -37,6 +37,11 @@ final readonly class Row
         return (string) $value;
     }
 
+    public function stringOrNull(string $column): ?string
+    {
+        return ($this->values[$column] ?? null) === null ? null : $this->string($column);
+    }
+
     public function integer(string $column): int
     {
         $value = $this->values[$column] ?? null;

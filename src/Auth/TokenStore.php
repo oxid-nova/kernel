@@ -41,13 +41,15 @@ final readonly class TokenStore
     }
 
     /**
-     * One query for each authenticated request.
+     * One query for each authenticated request. It also reads the state of the plugin of the client, so a
+     * change of that state is effective with the next request on each node, without a cache.
      */
     public function find(string $value): ?AccessToken
     {
         $row = Row::orNull($this->connection->fetchAssociative(
-            'SELECT t.id, t.client_id, t.scopes, t.expires_at, c.certificate_fingerprint'
-            . ' FROM kernel_tokens t INNER JOIN kernel_clients c ON c.id = t.client_id WHERE t.token_hash = ?',
+            'SELECT t.id, t.client_id, t.scopes, t.expires_at, c.certificate_fingerprint, ' . Client::ACTIVITY_COLUMNS
+            . ' FROM kernel_tokens t INNER JOIN kernel_clients c ON c.id = t.client_id' . Client::PLUGIN_JOIN
+            . ' WHERE t.token_hash = ?',
             [hash('sha256', $value)],
         ));
         if ($row === null) {
@@ -60,6 +62,7 @@ final readonly class TokenStore
             $row->string('certificate_fingerprint'),
             Scopes::fromJson($row->string('scopes')),
             UtcTime::fromDatabase($row->string('expires_at')),
+            Client::isActiveIn($row),
         );
     }
 }

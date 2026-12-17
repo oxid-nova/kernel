@@ -14,7 +14,16 @@ use PHPUnit\Framework\TestCase;
  */
 final class AuditLogTest extends TestCase
 {
-    private const array COLUMNS = ['id', 'request_id', 'client_id', 'token_id', 'operation', 'status', 'occurred_at'];
+    private const array COLUMNS = [
+        'id',
+        'request_id',
+        'client_id',
+        'token_id',
+        'operation',
+        'status',
+        'occurred_at',
+        'plugin_id',
+    ];
 
     public function testEachCallIsOneEntryWithTheClientTheTokenAndTheStatus(): void
     {

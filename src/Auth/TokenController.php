@@ -26,7 +26,8 @@ final readonly class TokenController
             throw ApiProblem::badRequest('The request is not a client credentials request.');
         }
         $client = $this->clients->ownerOf((string) ClientCertificate::fingerprintOf($request));
-        if ($client === null || !hash_equals($client->id, (string) $request->request->get('client_id'))) {
+        $clientId = (string) $request->request->get('client_id');
+        if ($client === null || !$client->active || !hash_equals($client->id, $clientId)) {
             throw ApiProblem::unauthorized();
         }
         (new Caller($client->id, null))->attachTo($request);
