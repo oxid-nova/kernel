@@ -2,7 +2,7 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
-## 0.2.0 — 2026-12-16
+## 0.2.0 — 2026-12-17
 
 - Routes: the routes of the kernel are the operations of the OpenAPI file (`oxid-nova/platform-contracts`
   1.1.0). An operation that this version does not implement answers 501, behind the same authentication.
