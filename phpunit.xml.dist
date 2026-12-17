@@ -6,6 +6,11 @@
          colors="true"
          failOnWarning="true"
          failOnRisky="true">
+    <php>
+        <!-- A valid installation. A test changes a variable with Tests\Support\Environment. -->
+        <env name="PLATFORM_INSTANCE_ID" value="test-shop" force="true"/>
+        <env name="MESSENGER_TRANSPORT_DSN" value="doctrine://default" force="true"/>
+    </php>
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>

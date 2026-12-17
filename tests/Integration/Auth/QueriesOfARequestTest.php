@@ -47,4 +47,25 @@ final class QueriesOfARequestTest extends TestCase
 
         self::assertCount(3, QueryCounter::take());
     }
+
+    /**
+     * Performance budget of the outbox: the event adds one statement to the transaction of the state change
+     * (sprint 06). The others: the check of the connection, the token query, the read and the write of the
+     * plugin, and the audit entry.
+     */
+    public function testEventOfAStateChangeAddsOneStatement(): void
+    {
+        $api = Api::bootProject(FixtureProject::create()->withModule(QueryCountingModule::class));
+        $operator = Operator::of($api);
+        $id = $operator->register();
+        QueryCounter::take();
+
+        $response = $operator->enable($id);
+
+        self::assertSame(200, $response->getStatusCode());
+        $statements = QueryCounter::take();
+        self::assertCount(6, $statements, implode("\n", $statements));
+        $ofTheEvent = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'kernel_messages'));
+        self::assertCount(1, $ofTheEvent, implode("\n", $statements));
+    }
 }

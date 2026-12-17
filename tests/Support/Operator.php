@@ -41,10 +41,18 @@ final readonly class Operator
      */
     public function register(array $fields = []): string
     {
-        $response = $this->send('POST', '/v1/plugins', $fields + RegisterPluginTest::PLUGIN);
+        $response = $this->tryToRegister($fields);
         $id = Contract::body($response)['id'] ?? null;
 
         return is_string($id) ? $id : throw new RuntimeException('Not registered: ' . $response->getContent());
+    }
+
+    /**
+     * @param array<string, mixed> $fields the fields that differ from the plugin of RegisterPluginTest
+     */
+    public function tryToRegister(array $fields = []): Response
+    {
+        return $this->send('POST', '/v1/plugins', $fields + RegisterPluginTest::PLUGIN);
     }
 
     /**
