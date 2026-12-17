@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "25aac3bdb451f85dd9c35003ed03a59f",
+    "content-hash": "f34e0b405de56ca620e53ef3fca17720",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -618,16 +618,16 @@
         },
         {
             "name": "oxid-nova/platform-contracts",
-            "version": "1.1.0",
+            "version": "dev-sprint-05-lifecycle",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/platform-contracts.git",
-                "reference": "c0ba2890499f91bf10e57d5eb6d1dd775883faca"
+                "reference": "93c402bcaf25f5d776986e689f8f263ae104f593"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/c0ba2890499f91bf10e57d5eb6d1dd775883faca",
-                "reference": "c0ba2890499f91bf10e57d5eb6d1dd775883faca",
+                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/93c402bcaf25f5d776986e689f8f263ae104f593",
+                "reference": "93c402bcaf25f5d776986e689f8f263ae104f593",
                 "shasum": ""
             },
             "require": {
@@ -688,10 +688,10 @@
             ],
             "description": "Machine-readable contracts of the commerce platform: OpenAPI (merchant REST API), GraphQL SDL (storefront), JSON Schemas (events, hooks, bulk records, plugin manifest).",
             "support": {
-                "source": "https://github.com/oxid-nova/platform-contracts/tree/1.1.0",
+                "source": "https://github.com/oxid-nova/platform-contracts/tree/sprint-05-lifecycle",
                 "issues": "https://github.com/oxid-nova/platform-contracts/issues"
             },
-            "time": "2026-12-17T08:37:57+00:00"
+            "time": "2026-12-17T11:56:37+00:00"
         },
         {
             "name": "psr/cache",
@@ -5667,7 +5667,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "oxid-nova/platform-contracts": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

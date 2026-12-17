@@ -22,7 +22,7 @@
         "doctrine/dbal": "^4.6",
         "doctrine/migrations": "^3.10",
         "oxid-nova/kernel-contracts": "^0.1",
-        "oxid-nova/platform-contracts": "^1.1",
+        "oxid-nova/platform-contracts": "dev-sprint-05-lifecycle",
         "symfony/console": "^7.4",
         "symfony/framework-bundle": "^7.4",
         "symfony/runtime": "^8.2"
