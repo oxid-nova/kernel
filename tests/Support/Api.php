@@ -17,18 +17,33 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class Api
 {
-    private function __construct(public Kernel $kernel)
+    private function __construct(private FixtureProject $project, public Kernel $kernel)
     {
     }
 
     public static function boot(): self
     {
+        return self::bootProject(FixtureProject::create());
+    }
+
+    /**
+     * @param FixtureProject $project a runtime project, for example with a fixture module
+     */
+    public static function bootProject(FixtureProject $project): self
+    {
         TestDatabase::reset();
         TestDatabase::giveToKernel(TestDatabase::url());
-        $project = FixtureProject::create();
         $project->migrate();
 
-        return new self($project->kernel());
+        return new self($project, $project->kernel());
+    }
+
+    /**
+     * A second platform node: another kernel of the same image on the same database.
+     */
+    public function otherNode(): self
+    {
+        return new self($this->project, $this->project->kernel());
     }
 
     /**
@@ -62,6 +77,23 @@ final readonly class Api
             'client-id' => $id,
             'certificate' => $certificate->file,
             '--scope' => $scopes,
+        ]);
+
+        return $certificate;
+    }
+
+    /**
+     * The operator creates the client of a merchant module: a client that is linked to a plugin name.
+     */
+    public function pluginClient(string $id, string $pluginName, string ...$scopes): Certificate
+    {
+        $certificate = Certificate::selfSigned($id);
+        $this->console([
+            'command' => 'client:create',
+            'client-id' => $id,
+            'certificate' => $certificate->file,
+            '--scope' => $scopes,
+            '--plugin' => $pluginName,
         ]);
 
         return $certificate;
