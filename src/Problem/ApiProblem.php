@@ -60,7 +60,8 @@ final class ApiProblem extends HttpException
     }
 
     /**
-     * @param list<SchemaError> $errors
+     * @param list<SchemaError> $errors the places where the request does not agree with the schema of the
+     *                                  contract, or with a rule of the platform that the schema cannot express
      */
     public static function invalid(array $errors): self
     {

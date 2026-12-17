@@ -13,7 +13,13 @@ use PHPUnit\Framework\TestCase;
 final class EnvironmentFileTest extends TestCase
 {
     /** Set by the web server or by PHP itself, not by the deployment. */
-    private const array NOT_OF_THE_DEPLOYMENT = ['HOME', 'PATH', 'COMPOSER_HOME', 'COMPOSER_NO_INTERACTION', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME'];
+    private const array NOT_OF_THE_DEPLOYMENT = [
+        'HOME',
+        'COMPOSER_HOME',
+        'COMPOSER_NO_INTERACTION',
+        'XDG_CONFIG_HOME',
+        'XDG_DATA_HOME',
+    ];
 
     public function testEachVariableThatThePackageReadsIsNamed(): void
     {
@@ -25,7 +31,9 @@ final class EnvironmentFileTest extends TestCase
 
     public function testFileHoldsNoVariableThatNothingReads(): void
     {
-        self::assertSame([], array_values(array_diff(self::namedVariables(), self::variablesThatThePackageReads())));
+        $unread = array_diff(self::namedVariables(), self::variablesThatThePackageReads());
+
+        self::assertSame([], array_values($unread));
     }
 
     /**

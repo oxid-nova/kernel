@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Plugin;
 
+use OxidNova\Kernel\Auth\Caller;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -15,9 +17,9 @@ final readonly class UninstallPluginController
     {
     }
 
-    public function __invoke(string $pluginId): Response
+    public function __invoke(string $pluginId, Request $request): Response
     {
-        $this->lifecycle->uninstall($pluginId);
+        $this->lifecycle->uninstall($pluginId, Caller::ofRequest($request)->clientId);
 
         return new Response('', 204);
     }

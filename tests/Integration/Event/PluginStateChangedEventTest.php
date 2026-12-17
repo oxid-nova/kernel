@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Tests\Integration\Event;
 
+use OxidNova\Kernel\Event\RecordedEvent;
 use OxidNova\Kernel\Tests\Support\Api;
 use OxidNova\Kernel\Tests\Support\Events;
 use OxidNova\Kernel\Tests\Support\EventSchema;
@@ -67,10 +68,16 @@ final class PluginStateChangedEventTest extends TestCase
         $changes = [];
         foreach (Events::inMessengerTable() as $event) {
             self::assertSame('', EventSchema::errors(self::SCHEMA, $event));
-            $changes[] = Events::payload($event)['previous_state'] . '>' . Events::payload($event)['state'];
+            $changes[] = [Events::payload($event)['previous_state'], Events::payload($event)['state']];
         }
         self::assertSame(
-            ['none>installed', 'installed>enabled', 'enabled>disabled', 'disabled>enabled', 'enabled>uninstalled'],
+            [
+                ['none', 'installed'],
+                ['installed', 'enabled'],
+                ['enabled', 'disabled'],
+                ['disabled', 'enabled'],
+                ['enabled', 'uninstalled'],
+            ],
             $changes,
         );
     }
@@ -103,8 +110,9 @@ final class PluginStateChangedEventTest extends TestCase
         $operator = Operator::of(Api::boot());
         $operator->enable($operator->register());
 
-        $ids = array_map(static fn (string $event): mixed => Events::decode($event)['id'], Events::inMessengerTable());
+        $events = array_map(RecordedEvent::fromJson(...), Events::inMessengerTable());
 
-        self::assertCount(2, array_unique($ids));
+        self::assertCount(2, $events);
+        self::assertNotSame($events[0]->id, $events[1]->id);
     }
 }

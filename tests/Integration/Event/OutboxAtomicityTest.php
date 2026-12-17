@@ -52,7 +52,9 @@ final class OutboxAtomicityTest extends TestCase
 
         $operator->enable($id);
 
-        $entries = TestDatabase::rows("SELECT status, plugin_id FROM kernel_audit_log WHERE operation = 'enablePlugin'");
+        $entries = TestDatabase::rows(
+            "SELECT status, plugin_id FROM kernel_audit_log WHERE operation = 'enablePlugin'",
+        );
         self::assertSame([['status' => 500, 'plugin_id' => $id]], $entries);
     }
 

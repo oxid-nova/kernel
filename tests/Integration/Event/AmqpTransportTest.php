@@ -108,7 +108,7 @@ final class AmqpTransportTest extends TestCase
         $isEmpty = ConsoleProcess::until(static fn (): bool => Events::inOutbox(sent: false) === []);
         $relay->stop();
 
-        self::assertSame(0, $stoppedWithoutBroker, 'A relay without a broker stays in operation: ' . $withoutBroker->output());
+        self::assertSame(0, $stoppedWithoutBroker, 'The relay did not stay in operation: ' . $withoutBroker->output());
         self::assertCount(2, $recorded, 'Nothing is marked as sent while the broker does not answer.');
         self::assertTrue($isEmpty, $relay->output());
         self::assertEquals(array_map(RecordedEvent::fromJson(...), $recorded), Events::takeFromBroker());
@@ -134,7 +134,9 @@ final class AmqpTransportTest extends TestCase
     {
         $api = Api::boot();
         Operator::of($api)->register();
-        TestDatabase::execute("UPDATE kernel_outbox SET created_at = '2026-01-01 00:00:00', sent_at = '2026-01-01 00:00:01'");
+        TestDatabase::execute(
+            "UPDATE kernel_outbox SET created_at = '2026-01-01 00:00:00', sent_at = '2026-01-01 00:00:01'",
+        );
 
         $queue = Contract::body($api->send('GET', '/v1/health'))['queue'] ?? null;
 

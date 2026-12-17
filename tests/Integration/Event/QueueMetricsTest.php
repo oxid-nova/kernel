@@ -89,14 +89,14 @@ final class QueueMetricsTest extends TestCase
     }
 
     /**
-     * @return array{lag_seconds: int|float, rate_per_minute: int|float}
+     * @return array{lag_seconds: int, rate_per_minute: int}
      */
     private static function queue(Response $response): array
     {
         $queue = Contract::body($response)['queue'] ?? null;
         self::assertIsArray($queue);
-        self::assertIsNumeric($queue['lag_seconds'] ?? null);
-        self::assertIsNumeric($queue['rate_per_minute'] ?? null);
+        self::assertIsInt($queue['lag_seconds'] ?? null);
+        self::assertIsInt($queue['rate_per_minute'] ?? null);
 
         return ['lag_seconds' => $queue['lag_seconds'], 'rate_per_minute' => $queue['rate_per_minute']];
     }

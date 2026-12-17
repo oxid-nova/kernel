@@ -66,7 +66,7 @@ final class Events
     {
         $url = getenv('AMQP_URL');
         if (!is_string($url) || $url === '') {
-            throw new RuntimeException('Set AMQP_URL for the tests of the AMQP transport (./bin/dev-databases.sh in docs).');
+            throw new RuntimeException('Set AMQP_URL for the tests of the AMQP transport.');
         }
 
         return $url;

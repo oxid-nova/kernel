@@ -2,6 +2,38 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.4.0 — 2026-12-17
+
+- Event bus with outbox (architecture document, section 17). A module records an event through
+  `EventRecorder` (`oxid-nova/kernel-contracts` 0.2.0). The event is saved in the database transaction of its
+  state change, with one statement, and nothing publishes to the broker inside a request.
+- The first event: each accepted state change of a plugin records `plugin.state_changed@1`, also the
+  registration (`none` → `installed`) and the uninstall (→ `uninstalled`). `changed_by` is the client.
+- `MESSENGER_TRANSPORT_DSN` selects the transport. `doctrine://default` (the default): the event waits in
+  `kernel_messages`, the table of the Doctrine transport of Symfony Messenger. `amqp://` or `amqps://`: the
+  event waits in `kernel_outbox`, and the relay worker `vendor/bin/kernel outbox:relay` publishes it to
+  RabbitMQ and marks the row as sent, after the broker confirmed the message. Another transport stops the start.
+- No worker consumes the events yet, and no processed message is removed: both come with the delivery to
+  merchant applications.
+- `GET /v1/health` shows `queue.transport`, `queue.lag_seconds` and `queue.rate_per_minute`. One statement.
+- **New required variable `PLATFORM_INSTANCE_ID`** (1 to 64 characters of letters, digits, `.`, `_`, `-`).
+  Each event carries it as `source`. The runtime does not start without it.
+- A request with a method that can change state runs in one database transaction. The audit entry of a
+  successful change is part of it: no state change without its record (section 9.6.4 rule 8). A refused or
+  failed request changes nothing and keeps its audit entry.
+- `kernel:migrate` holds a database lock: several nodes can start at the same time on an empty database.
+  Each new migration changes one table. The README describes the repair of the first migration.
+- Uninstall: the guard locks the enabled plugins until the transaction ends. Two requests cannot uninstall the
+  two last handlers of a closed hook at the same time.
+- Registration: a `name` of more than 190 or a `version` of more than 64 characters answers 422 (before: 500).
+  A hook registration with a `failure_mode` that the platform does not use for the hook answers 422 (before:
+  the mode was ignored).
+- A plugin has no owner: `kernel_plugins.client_id` is not written any more. The column stays, without a
+  value, until the next release, so that a rolling update and a rollback to 0.3.0 work.
+- `.env.dist` names every variable that the code and the image read; a test compares them.
+- The base image has the PHP extensions `amqp` and `pcntl`. The package uses the tools image `tools-3`.
+- Requires `oxid-nova/platform-contracts` 1.3.0.
+
 ## 0.3.0 — 2026-12-17
 
 - Plugin lifecycle on a live system (architecture document, section 9.6): `POST /v1/plugins/{pluginId}/enable`,

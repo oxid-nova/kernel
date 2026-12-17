@@ -9,6 +9,9 @@ use OxidNova\Kernel\Problem\ApiProblem;
 /**
  * A plugin cannot be uninstalled while it is the only enabled handler of a hook with failure mode "closed"
  * (architecture document, section 9.6.4 rule 6). The operator must first enable a different handler.
+ *
+ * The check locks the enabled plugins until the transaction of the request ends. Two requests that
+ * uninstall the two last handlers of a hook at the same time cannot both pass.
  */
 final readonly class UninstallGuard
 {
@@ -26,7 +29,7 @@ final readonly class UninstallGuard
             return;
         }
         $handled = [];
-        foreach ($this->plugins->enabled() as $other) {
+        foreach ($this->plugins->lockEnabled() as $other) {
             $handled = $other->id === $plugin->id ? $handled : [...$handled, ...$other->hooks()->all()];
         }
         if (array_diff($closed, $handled) !== []) {

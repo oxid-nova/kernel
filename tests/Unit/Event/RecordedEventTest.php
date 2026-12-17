@@ -5,9 +5,11 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Unit\Event;
 
 use DateTimeImmutable;
+use InvalidArgumentException;
 use OxidNova\Kernel\Event\RecordedEvent;
 use OxidNova\Kernel\Tests\Support\Events;
 use OxidNova\Kernel\Tests\Support\EventSchema;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -64,5 +66,28 @@ final class RecordedEventTest extends TestCase
         $event = RecordedEvent::now('plugin.state_changed', 1, self::PAYLOAD, 'shop-1');
 
         self::assertEquals($event, RecordedEvent::fromJson($event->toJson()));
+    }
+
+    /**
+     * A name or a version that the envelope schema refuses is a programming error of the module that
+     * records the event. It is stopped before it is saved.
+     */
+    #[DataProvider('notOfTheContract')]
+    public function testNameOrVersionThatTheEnvelopeRefusesIsNotRecorded(string $type, int $version): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        RecordedEvent::now($type, $version, self::PAYLOAD, 'shop-1');
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function notOfTheContract(): iterable
+    {
+        yield 'a name without a domain' => ['changed', 1];
+        yield 'a name with upper case' => ['Plugin.StateChanged', 1];
+        yield 'a name with the version' => ['plugin.state_changed@1', 1];
+        yield 'version 0' => ['plugin.state_changed', 0];
     }
 }

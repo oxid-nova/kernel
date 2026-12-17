@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DatabaseFailure;
 use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Auth\Caller;
+use OxidNova\Kernel\Database\RequestTransaction;
 use OxidNova\Kernel\Database\UtcTime;
 use OxidNova\Kernel\Plugin\Plugin;
 use Psr\Log\LoggerInterface;
@@ -21,6 +22,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
  *
  * A call to an operation that the contract declares without security (the health check) is not a call of a
  * client and has no entry. An entry that cannot be written fails the request: no call without a record.
+ * The entry of a successful state change is saved in the transaction of the change: no change without a record.
  */
 final readonly class AuditLog
 {
@@ -28,6 +30,7 @@ final readonly class AuditLog
 
     public function __construct(
         private Connection $connection,
+        private RequestTransaction $transaction,
         private OperationCatalog $operations,
         private LoggerInterface $logger,
     ) {
@@ -41,20 +44,22 @@ final readonly class AuditLog
         $request = $event->getRequest();
         $route = $request->attributes->get('_route');
         $operation = $this->operations->find(is_string($route) ? $route : null);
-        if ($operation !== null && !$operation->needsClientCertificate) {
-            return;
-        }
+        $isCallOfAClient = $operation === null || $operation->needsClientCertificate;
         $requestId = bin2hex(random_bytes(16));
+        $status = $event->getResponse()->getStatusCode();
         try {
-            $this->write($requestId, $request, $operation?->id, $event->getResponse()->getStatusCode());
+            $record = fn () => $isCallOfAClient && $this->write($requestId, $request, $operation?->id, $status);
+            $this->transaction->end($status < 400, $record);
         } catch (DatabaseFailure $failure) {
             $this->logger->error('Audit log: the entry was not written ({class}).', ['class' => $failure::class]);
             $event->setResponse(self::failure());
         }
-        $event->getResponse()->headers->set(self::HEADER, $requestId);
+        if ($isCallOfAClient) {
+            $event->getResponse()->headers->set(self::HEADER, $requestId);
+        }
     }
 
-    private function write(string $requestId, Request $request, ?string $operationId, int $status): void
+    private function write(string $requestId, Request $request, ?string $operationId, int $status): bool
     {
         $caller = Caller::find($request);
         $this->connection->insert('kernel_audit_log', [
@@ -66,6 +71,8 @@ final readonly class AuditLog
             'status' => $status,
             'occurred_at' => UtcTime::toDatabase(UtcTime::now()),
         ]);
+
+        return true;
     }
 
     /**

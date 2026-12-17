@@ -13,11 +13,24 @@ use OxidNova\Kernel\Auth\CreateClientCommand;
 use OxidNova\Kernel\Auth\TokenController;
 use OxidNova\Kernel\Auth\TokenStore;
 use OxidNova\Kernel\Database\ConnectionFactory;
+use OxidNova\Kernel\Configuration\RuntimeConfiguration;
 use OxidNova\Kernel\Database\ConnectionKeeper;
+use OxidNova\Kernel\Database\RequestTransaction;
 use OxidNova\Kernel\Database\ServerCheck;
+use OxidNova\Kernel\Event\BrokerFactory;
+use OxidNova\Kernel\Event\EventSerializer;
+use OxidNova\Kernel\Event\MessengerTable;
+use OxidNova\Kernel\Event\Outbox;
+use OxidNova\Kernel\Event\OutboxRelay;
+use OxidNova\Kernel\Event\OutboxTable;
+use OxidNova\Kernel\Event\Queue;
+use OxidNova\Kernel\Event\QueueGauge;
+use OxidNova\Kernel\Event\RelayCommand;
+use OxidNova\Kernel\Event\SelectedTransport;
 use OxidNova\Kernel\Health\HealthCheck;
 use OxidNova\Kernel\Health\HealthController;
 use OxidNova\Kernel\Migration\MigrateCommand;
+use OxidNova\Kernel\Migration\MigrationLock;
 use OxidNova\Kernel\Migration\Migrator;
 use OxidNova\Kernel\Plugin\DisablePluginController;
 use OxidNova\Kernel\Plugin\EnablePluginController;
@@ -29,7 +42,9 @@ use OxidNova\Kernel\Plugin\RegisterPluginController;
 use OxidNova\Kernel\Plugin\UninstallGuard;
 use OxidNova\Kernel\Plugin\UninstallPluginController;
 use OxidNova\Kernel\Problem\ProblemDetailsListener;
+use OxidNova\KernelContracts\EventRecorder;
 use OxidNova\PlatformContracts\Api\MerchantApi;
+use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
@@ -45,6 +60,8 @@ return static function (ContainerConfigurator $container): void {
 
     // An access token expires after one hour. The value is provisional; the deployment can set the variable.
     $container->parameters()->set('env(PLATFORM_TOKEN_LIFETIME)', '3600');
+    // The database transport is the default transport of the architecture document (section 17.1).
+    $container->parameters()->set('env(MESSENGER_TRANSPORT_DSN)', 'doctrine://default');
 
     $services = $container->services()->defaults()->autowire()->autoconfigure();
 
@@ -54,6 +71,31 @@ return static function (ContainerConfigurator $container): void {
         ->factory([service(ConnectionFactory::class), 'create'])
         ->args(['%env(DATABASE_URL)%']);
     $services->set(ConnectionKeeper::class)->tag('kernel.event_listener', ['event' => 'kernel.request']);
+    // A request that can change state runs in one transaction. The audit log ends it.
+    $services->set(RequestTransaction::class)
+        ->tag('kernel.event_listener', ['event' => 'kernel.controller']);
+
+    // The variables that the container start checks. A missing instance ID is null here, so that the check
+    // can name the variable.
+    $services->set(RuntimeConfiguration::class)
+        ->arg('$instanceId', '%env(default::PLATFORM_INSTANCE_ID)%');
+
+    // The event bus. The transport DSN selects the place where an event waits in the database.
+    $services->set(EventSerializer::class);
+    $services->set(QueueGauge::class);
+    $services->set(MessengerTable::class);
+    $services->set(OutboxTable::class);
+    $services->set(SelectedTransport::class)->arg('$dsn', '%env(MESSENGER_TRANSPORT_DSN)%');
+    $services->set(Queue::class)->factory([service(SelectedTransport::class), 'queue']);
+    $services->set(Outbox::class)->arg('$source', '%env(PLATFORM_INSTANCE_ID)%');
+    $services->alias(EventRecorder::class, Outbox::class);
+    // The relay worker of the RabbitMQ transport.
+    $services->set(BrokerFactory::class);
+    $services->set(SenderInterface::class)
+        ->factory([service(BrokerFactory::class), 'sender'])
+        ->args(['%env(MESSENGER_TRANSPORT_DSN)%']);
+    $services->set(OutboxRelay::class);
+    $services->set(RelayCommand::class);
 
     // The public contract: the reader of the OpenAPI file, and the compiled list of its operations.
     $services->set(MerchantApi::class)->factory([MerchantApi::class, 'version1']);
@@ -82,6 +124,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(AuditLog::class)->tag('kernel.event_listener', ['event' => 'kernel.response']);
 
     $services->set(Migrator::class)->arg('$migrationPaths', '%oxid_nova.migration_paths%');
+    $services->set(MigrationLock::class)->arg('$dsn', '%env(DATABASE_URL)%');
     $services->set(MigrateCommand::class);
 
     $services->set(HealthCheck::class);

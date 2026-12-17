@@ -45,6 +45,28 @@ enum Engine: string
     }
 
     /**
+     * @return string a statement that waits for the lock with the name of its parameter, and then gives 1
+     */
+    public function lockStatement(): string
+    {
+        return match ($this) {
+            self::MySql => 'SELECT GET_LOCK(?, -1)',
+            self::PostgreSql => 'SELECT 1 FROM (SELECT pg_advisory_lock(hashtext(?))) AS held',
+        };
+    }
+
+    /**
+     * @return string a statement that releases the lock with the name of its parameter
+     */
+    public function unlockStatement(): string
+    {
+        return match ($this) {
+            self::MySql => 'SELECT RELEASE_LOCK(?)',
+            self::PostgreSql => 'SELECT pg_advisory_unlock(hashtext(?))',
+        };
+    }
+
+    /**
      * @param string $serverVersion the version text that the server reports
      */
     public function assertSupports(string $serverVersion): void

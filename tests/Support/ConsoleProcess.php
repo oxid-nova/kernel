@@ -13,28 +13,29 @@ final class ConsoleProcess
 {
     private const int SIGTERM = 15;
 
-    /** @var array<int, resource> */
-    private array $pipes = [];
-
     /**
      * @param resource $process
+     * @param resource $output the standard output of the process
+     * @param resource $errors the error output of the process
      */
-    private function __construct(private readonly mixed $process, array $pipes)
-    {
-        $this->pipes = $pipes;
+    private function __construct(
+        private readonly mixed $process,
+        private readonly mixed $output,
+        private readonly mixed $errors,
+    ) {
     }
 
     public static function start(FixtureProject $project, string ...$arguments): self
     {
-        $command = [PHP_BINARY, dirname(__DIR__) . '/console.php', ...$arguments];
+        $command = [PHP_BINARY, dirname(__DIR__) . '/console.php', ...array_values($arguments)];
         $streams = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
         $environment = Environment::forProcess() + ['FIXTURE_PROJECT' => $project->root];
         $process = proc_open($command, $streams, $pipes, $project->root, $environment);
-        if (!is_resource($process)) {
+        if (!is_resource($process) || !is_resource($pipes[1] ?? null) || !is_resource($pipes[2] ?? null)) {
             throw new RuntimeException('The process did not start.');
         }
 
-        return new self($process, $pipes);
+        return new self($process, $pipes[1], $pipes[2]);
     }
 
     public function stop(): int
@@ -59,7 +60,7 @@ final class ConsoleProcess
 
     public function output(): string
     {
-        return stream_get_contents($this->pipes[1]) . stream_get_contents($this->pipes[2]);
+        return stream_get_contents($this->output) . stream_get_contents($this->errors);
     }
 
     /**

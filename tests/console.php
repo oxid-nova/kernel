@@ -10,6 +10,11 @@ use Symfony\Bundle\FrameworkBundle\Console\Application;
 
 require_once dirname(__DIR__) . '/vendor/autoload_runtime.php';
 
-return static fn (array $context): Application => new Application(
-    new Kernel((string) getenv('FIXTURE_PROJECT'), (string) $context['APP_ENV'], (bool) $context['APP_DEBUG']),
-);
+return static function (): Application {
+    $project = getenv('FIXTURE_PROJECT');
+    if (!is_string($project) || !is_dir($project)) {
+        throw new RuntimeException('Set FIXTURE_PROJECT to the directory of a fixture runtime project.');
+    }
+
+    return new Application(new Kernel($project, 'test', false));
+};

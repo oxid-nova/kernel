@@ -29,7 +29,8 @@ final class EventSchema
         }
         $validator = new Validator();
         $validator->resolver()?->registerPrefix(self::BASE_URI, $contracts . '/schemas');
-        $error = $validator->validate(json_decode($json, false, 64, JSON_THROW_ON_ERROR), self::BASE_URI . $schema)->error();
+        $event = json_decode($json, false, 64, JSON_THROW_ON_ERROR);
+        $error = $validator->validate($event, self::BASE_URI . $schema)->error();
 
         return $error === null ? '' : (string) json_encode((new ErrorFormatter())->format($error));
     }
