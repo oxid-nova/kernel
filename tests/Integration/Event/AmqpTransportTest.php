@@ -114,6 +114,32 @@ final class AmqpTransportTest extends TestCase
         self::assertEquals(array_map(RecordedEvent::fromJson(...), $recorded), Events::takeFromBroker());
     }
 
+    /**
+     * The relay worker locks the unsent rows while it publishes them. A request that saves a new event at
+     * that time must not wait for the worker and must not fail (found by the container test on MySQL: with
+     * the default isolation level the read of the worker also locks the gaps of the index, and the insert
+     * of a request ends in a deadlock).
+     */
+    public function testStateChangesDoNotFailWhileTheRelayWorks(): void
+    {
+        $api = Api::boot();
+        $operator = Operator::of($api);
+        $id = $operator->register();
+        $relay = $api->worker('outbox:relay');
+        $statuses = [];
+
+        for ($change = 0; $change < 150; $change++) {
+            $statuses[] = ($change % 2 === 0 ? $operator->enable($id) : $operator->disable($id))->getStatusCode();
+        }
+        $isEmpty = ConsoleProcess::until(static fn (): bool => Events::inOutbox(sent: false) === []);
+        $relay->stop();
+
+        self::assertSame([200], array_values(array_unique($statuses)), $relay->output());
+        self::assertTrue($isEmpty, $relay->output());
+        self::assertCount(151, Events::inOutbox(sent: true));
+        self::assertGreaterThanOrEqual(151, count(Events::takeFromBroker()));
+    }
+
     public function testHealthShowsTheLagOfTheOutboxTable(): void
     {
         $api = Api::boot();
