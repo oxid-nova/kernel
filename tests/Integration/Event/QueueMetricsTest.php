@@ -120,7 +120,8 @@ final class QueueMetricsTest extends TestCase
                 . implode(', ', $rows),
             );
         }
-        $connection->executeStatement('ANALYZE' . (str_starts_with(TestDatabase::url(), 'mysql') ? ' TABLE' : '') . ' kernel_messages');
+        $analyze = str_starts_with(TestDatabase::url(), 'mysql') ? 'ANALYZE TABLE' : 'ANALYZE';
+        $connection->executeStatement($analyze . ' kernel_messages');
         $connection->close();
     }
 

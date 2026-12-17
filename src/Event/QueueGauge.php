@@ -5,17 +5,19 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Event;
 
 use Doctrine\DBAL\Connection;
+use OxidNova\Kernel\Database\Engine;
 use OxidNova\Kernel\Database\Row;
 use OxidNova\Kernel\Database\UtcTime;
 
 /**
- * Reads the queue metrics of a table that holds events, with one statement.
+ * Reads the queue metrics of a table that holds events, with one statement. Each of its two parts reads
+ * an index, also when many events wait.
  */
 final readonly class QueueGauge
 {
     private const int RATE_WINDOW = 60;
 
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private string $dsn)
     {
     }
 
@@ -27,11 +29,9 @@ final readonly class QueueGauge
     {
         $now = UtcTime::now();
         $sql = sprintf(
-            'SELECT (SELECT MIN(%2$s) FROM %1$s WHERE %3$s IS NULL) AS oldest,'
-            . ' (SELECT COUNT(*) FROM %1$s WHERE created_at > ?) AS recent',
+            'SELECT (%s) AS oldest, (SELECT COUNT(*) FROM %s WHERE created_at > ?) AS recent',
+            Engine::fromDsn($this->dsn)->oldestStatement($table, $waitsSince, $leftAt),
             $table,
-            $waitsSince,
-            $leftAt,
         );
         $windowStart = UtcTime::toDatabase($now->modify('-' . self::RATE_WINDOW . ' seconds'));
         $row = new Row($this->connection->fetchAssociative($sql, [$windowStart]) ?: []);

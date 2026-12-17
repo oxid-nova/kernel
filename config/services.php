@@ -82,7 +82,7 @@ return static function (ContainerConfigurator $container): void {
 
     // The event bus. The transport DSN selects the place where an event waits in the database.
     $services->set(EventSerializer::class);
-    $services->set(QueueGauge::class);
+    $services->set(QueueGauge::class)->arg('$dsn', '%env(DATABASE_URL)%');
     $services->set(MessengerTable::class);
     $services->set(OutboxTable::class);
     $services->set(SelectedTransport::class)->arg('$dsn', '%env(MESSENGER_TRANSPORT_DSN)%');

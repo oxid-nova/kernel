@@ -33,6 +33,10 @@ All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning
 - `.env.dist` names every variable that the code and the image read; a test compares them.
 - The base image has the PHP extensions `amqp` and `pcntl`. The package uses the tools image `tools-3`.
 - Requires `oxid-nova/platform-contracts` 1.3.0.
+- The relay worker reads the outbox table with the isolation level "read committed". With the default level
+  of MySQL a state change ended in a deadlock while the worker published (found by the container test).
+- The queue metrics read the first entry of an index on each engine. With 100,000 waiting events the health
+  request took about 20 ms on PostgreSQL (found by the benchmark of the runtime image).
 
 ## 0.3.0 — 2026-12-17
 
