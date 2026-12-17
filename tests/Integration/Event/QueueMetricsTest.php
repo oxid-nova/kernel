@@ -83,6 +83,47 @@ final class QueueMetricsTest extends TestCase
         self::assertSame('', Contract::responseErrors('getHealth', $response));
     }
 
+    /**
+     * Performance budget: the health check reads the metrics through an index. With 100,000 events that
+     * wait (no worker consumes yet), the request takes not more than 5 ms at the median. A statement that
+     * reads each waiting row takes about 20 ms on PostgreSQL (found by the benchmark of the runtime image).
+     */
+    public function testMetricsOfAQueueWithManyWaitingEventsAreReadThroughAnIndex(): void
+    {
+        $api = Api::boot();
+        self::waitingMessages(100_000);
+        self::health($api);
+        $durations = [];
+
+        for ($request = 0; $request < 21; $request++) {
+            $start = hrtime(true);
+            $queue = self::queue(self::health($api));
+            $durations[] = (hrtime(true) - $start) / 1_000_000;
+        }
+
+        sort($durations);
+        self::assertGreaterThan(3000, $queue['lag_seconds']);
+        self::assertLessThanOrEqual(5.0, $durations[10], 'Median of the health request in ms.');
+    }
+
+    private static function waitingMessages(int $count): void
+    {
+        $connection = TestDatabase::connect();
+        $row = "('{}', '{}', 'events', '%1\$s', '%1\$s')";
+        for ($batch = 0; $batch < $count / 1000; $batch++) {
+            $rows = [];
+            for ($message = 0; $message < 1000; $message++) {
+                $rows[] = sprintf($row, self::time(7200 - (int) (($batch * 1000 + $message) * 0.036)));
+            }
+            $connection->executeStatement(
+                'INSERT INTO kernel_messages (body, headers, queue_name, created_at, available_at) VALUES '
+                . implode(', ', $rows),
+            );
+        }
+        $connection->executeStatement('ANALYZE' . (str_starts_with(TestDatabase::url(), 'mysql') ? ' TABLE' : '') . ' kernel_messages');
+        $connection->close();
+    }
+
     private static function health(Api $api): Response
     {
         return $api->send('GET', '/v1/health');

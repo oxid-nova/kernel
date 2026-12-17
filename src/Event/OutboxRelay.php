@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Event;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\TransactionIsolationLevel;
 use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 
@@ -12,6 +13,9 @@ use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
  * Publishes the unsent rows of the outbox table to the broker (architecture document, section 17.2, steps
  * 2 to 5). A row is marked as sent in the transaction that locked it, after the broker confirmed each
  * message. A failure rolls the transaction back: the rows stay unsent, and an event can arrive two times.
+ *
+ * The transaction reads with the isolation level "read committed". With the default level of MySQL the
+ * locking read also locks the gaps of the index, and a request that saves a new event ends in a deadlock.
  */
 final readonly class OutboxRelay
 {
@@ -29,6 +33,8 @@ final readonly class OutboxRelay
      */
     public function relayBatch(): int
     {
+        $this->connection->setTransactionIsolation(TransactionIsolationLevel::READ_COMMITTED);
+
         return $this->connection->transactional(function (): int {
             $events = $this->outbox->lockUnsent(self::BATCH);
             if ($events === []) {
