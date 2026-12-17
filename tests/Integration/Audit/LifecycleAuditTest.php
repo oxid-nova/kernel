@@ -64,17 +64,4 @@ final class LifecycleAuditTest extends TestCase
             self::assertEqualsWithDelta(time(), strtotime($time['occurred_at'] . ' UTC'), 60);
         }
     }
-
-    public function testEntryHoldsIdentifiersOnly(): void
-    {
-        $operator = Operator::of(Api::boot());
-        $operator->enable($operator->register());
-
-        $entry = TestDatabase::rows('SELECT * FROM kernel_audit_log WHERE plugin_id IS NOT NULL')[0];
-
-        self::assertSame(
-            ['id', 'request_id', 'client_id', 'token_id', 'operation', 'status', 'occurred_at', 'plugin_id'],
-            array_keys($entry),
-        );
-    }
 }

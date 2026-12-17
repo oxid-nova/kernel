@@ -2,6 +2,24 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.3.0 — 2026-12-17
+
+- Plugin lifecycle on a live system (architecture document, section 9.6): `POST /v1/plugins/{pluginId}/enable`,
+  `POST /v1/plugins/{pluginId}/disable` and `DELETE /v1/plugins/{pluginId}`. The state machine
+  (`installed`, `enabled`, `disabled`) is the only way to change a state. A change that it refuses answers 409.
+- Uninstall is refused (409) while the plugin is the only enabled handler of a hook with failure mode "closed".
+  The four payment hooks are always closed; `checkout.cart.validate` and `checkout.order.before_place` have the
+  mode of the registration; each other hook is open.
+- Credentials follow the state: `client:create … --plugin=<plugin name>` creates the client of a merchant
+  module. It gets a token, and its tokens are valid, only while a plugin of that name is enabled. Uninstall
+  removes the client and its tokens. Such a client cannot hold the scope `plugins:write`.
+- No registry cache: the token query reads the state of the plugin. A change is effective on each node with the
+  next request and adds no query to a request.
+- Optimistic concurrency: a plugin has a revision. A write of a plugin that changed after it was read answers 409.
+- Audit log: an entry names the plugin of the call (`plugin_id`), so each state change has its record.
+- Requires `oxid-nova/platform-contracts` 1.2.0, which declares the responses 409 and 404 of the plugin
+  operations.
+
 ## 0.2.0 — 2026-12-17
 
 - Routes: the routes of the kernel are the operations of the OpenAPI file (`oxid-nova/platform-contracts`

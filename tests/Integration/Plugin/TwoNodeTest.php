@@ -51,9 +51,13 @@ final class TwoNodeTest extends TestCase
 
         self::assertSame([200, 409], [$first->getStatusCode(), $second->getStatusCode()]);
         self::assertSame('enabled', Contract::body($operator->read($id))['state']);
+        // The audit log agrees with the final state: one change was made, one was refused.
         self::assertSame(
             [['operation' => 'enablePlugin', 'status' => 200], ['operation' => 'enablePlugin', 'status' => 409]],
-            TestDatabase::rows("SELECT operation, status FROM kernel_audit_log WHERE plugin_id = '$id' ORDER BY id"),
+            TestDatabase::rows(
+                'SELECT operation, status FROM kernel_audit_log'
+                . " WHERE plugin_id = '$id' AND operation = 'enablePlugin' ORDER BY id",
+            ),
         );
     }
 

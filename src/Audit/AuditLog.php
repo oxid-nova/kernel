@@ -9,6 +9,7 @@ use Doctrine\DBAL\Exception as DatabaseFailure;
 use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Auth\Caller;
 use OxidNova\Kernel\Database\UtcTime;
+use OxidNova\Kernel\Plugin\Plugin;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -16,7 +17,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
 /**
  * Writes one entry for each API call (section 16.3.3 rule 13): the request ID, the client, the token, the
- * operation and the status. Identifiers only: no body, no token value, no certificate.
+ * operation, the plugin that the call names, and the status. Identifiers only: no body, no token value, no certificate.
  *
  * A call to an operation that the contract declares without security (the health check) is not a call of a
  * client and has no entry. An entry that cannot be written fails the request: no call without a record.
@@ -61,9 +62,21 @@ final readonly class AuditLog
             'client_id' => $caller?->clientId,
             'token_id' => $caller?->tokenId,
             'operation' => $operationId,
+            'plugin_id' => self::pluginOf($request),
             'status' => $status,
             'occurred_at' => UtcTime::toDatabase(UtcTime::now()),
         ]);
+    }
+
+    /**
+     * The plugin that the call names. The audit log of a plugin is the record of its state changes
+     * (architecture document, section 9.6.4 rule 8).
+     */
+    private static function pluginOf(Request $request): ?string
+    {
+        $pluginId = $request->attributes->get(Plugin::REQUEST_ATTRIBUTE);
+
+        return is_string($pluginId) && preg_match('/^[0-9a-f]{32}$/', $pluginId) === 1 ? $pluginId : null;
     }
 
     private static function failure(): JsonResponse

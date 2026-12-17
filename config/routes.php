@@ -5,9 +5,12 @@ declare(strict_types=1);
 use OxidNova\Kernel\Api\NotImplementedController;
 use OxidNova\Kernel\Auth\TokenController;
 use OxidNova\Kernel\Health\HealthController;
+use OxidNova\Kernel\Plugin\DisablePluginController;
+use OxidNova\Kernel\Plugin\EnablePluginController;
 use OxidNova\Kernel\Plugin\GetPluginController;
 use OxidNova\Kernel\Plugin\ListPluginsController;
 use OxidNova\Kernel\Plugin\RegisterPluginController;
+use OxidNova\Kernel\Plugin\UninstallPluginController;
 use OxidNova\PlatformContracts\Api\MerchantApi;
 use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 
@@ -21,6 +24,9 @@ return static function (RoutingConfigurator $routes): void {
         'registerPlugin' => RegisterPluginController::class,
         'listPlugins' => ListPluginsController::class,
         'getPlugin' => GetPluginController::class,
+        'enablePlugin' => EnablePluginController::class,
+        'disablePlugin' => DisablePluginController::class,
+        'uninstallPlugin' => UninstallPluginController::class,
     ];
     foreach (MerchantApi::version1()->operations() as $operation) {
         $routes->add($operation->id, '/v1' . $operation->path)

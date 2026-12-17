@@ -84,7 +84,9 @@ final class EnableDisablePluginTest extends TestCase
         $id = Operator::of($api)->register();
         $certificate = $api->client('reader', 'plugins:read');
 
-        $response = $api->send('POST', '/v1/plugins/' . $id . '/enable', $certificate, $api->token('reader', $certificate));
+        $token = $api->token('reader', $certificate);
+
+        $response = $api->send('POST', '/v1/plugins/' . $id . '/enable', $certificate, $token);
 
         self::assertSame(403, $response->getStatusCode());
     }

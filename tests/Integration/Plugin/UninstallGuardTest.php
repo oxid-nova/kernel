@@ -102,7 +102,7 @@ final class UninstallGuardTest extends TestCase
             409,
         ];
         yield 'payment void' => [['hook' => 'payment.void@1'], 409];
-        yield 'cart validation is open when the manifest names no mode' => [['hook' => 'checkout.cart.validate@1'], 204];
+        yield 'cart validation is open without a registered mode' => [['hook' => 'checkout.cart.validate@1'], 204];
         yield 'cart validation as registered: closed' => [
             ['hook' => 'checkout.cart.validate@1', 'failure_mode' => 'closed'],
             409,

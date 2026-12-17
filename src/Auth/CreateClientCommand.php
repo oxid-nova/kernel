@@ -20,6 +20,10 @@ final readonly class CreateClientCommand
 {
     private const string CLIENT_ID = '/^[a-z0-9][a-z0-9._-]{0,63}$/';
 
+    private const int PLUGIN_NAME_LENGTH = 190;
+
+    private const string REGISTRY_WRITE = 'plugins:write';
+
     public function __construct(private MerchantApi $api, private ClientRegistry $clients)
     {
     }
@@ -35,19 +39,40 @@ final readonly class CreateClientCommand
         string $certificate,
         #[Option('A scope that tokens of the client may hold. Repeat the option for each scope.')]
         array $scope = [],
+        #[Option('Name of the plugin of which this client is the merchant module. Its tokens are valid only'
+            . ' while the plugin is enabled; uninstall removes the client.')]
+        ?string $plugin = null,
     ): int {
-        if (preg_match(self::CLIENT_ID, $clientId) !== 1) {
-            throw new ClientNotCreated('The client ID is not valid.');
-        }
-        $unknown = array_diff($scope, $this->api->scopes());
-        if ($unknown !== []) {
-            throw new ClientNotCreated('The contract has no scope ' . implode(', ', $unknown) . '.');
-        }
+        $this->check($clientId, $scope, $plugin);
         $fingerprint = ClientCertificate::fingerprintOfFile($certificate)
             ?? throw new ClientNotCreated('The file holds no certificate.');
-        $this->clients->create($clientId, $fingerprint, array_values($scope));
+        $this->clients->create($clientId, $fingerprint, array_values($scope), $plugin);
         $output->writeln(sprintf('Client "%s" is created.', $clientId));
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * @param array<array-key, string> $scopes
+     */
+    private function check(string $clientId, array $scopes, ?string $plugin): void
+    {
+        if (preg_match(self::CLIENT_ID, $clientId) !== 1) {
+            throw new ClientNotCreated('The client ID is not valid.');
+        }
+        $unknown = array_diff($scopes, $this->api->scopes());
+        if ($unknown !== []) {
+            throw new ClientNotCreated('The contract has no scope ' . implode(', ', $unknown) . '.');
+        }
+        if ($plugin === null) {
+            return;
+        }
+        if ($plugin === '' || strlen($plugin) > self::PLUGIN_NAME_LENGTH) {
+            throw new ClientNotCreated('The plugin name is not valid.');
+        }
+        // A module must not change the registry that decides if the module is active.
+        if (in_array(self::REGISTRY_WRITE, $scopes, true)) {
+            throw new ClientNotCreated('The client of a plugin cannot hold the scope ' . self::REGISTRY_WRITE . '.');
+        }
     }
 }

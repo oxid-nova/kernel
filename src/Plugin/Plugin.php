@@ -12,18 +12,21 @@ use stdClass;
  */
 final readonly class Plugin
 {
-    private const string STATE_INSTALLED = 'installed';
+    /** The route parameter, and so the request attribute, that names the plugin of a call. */
+    public const string REQUEST_ATTRIBUTE = 'pluginId';
 
     /**
      * @param array<array-key, mixed> $manifest as the merchant application sent it
+     * @param int $revision the number of state changes; a write names the revision that it read
      */
     public function __construct(
         public string $id,
         public string $name,
         public string $version,
-        public string $state,
+        public PluginState $state,
         public string $baseUrl,
         public array $manifest,
+        public int $revision,
     ) {
     }
 
@@ -40,10 +43,26 @@ final readonly class Plugin
             bin2hex(random_bytes(16)),
             self::text($request, 'name'),
             self::text($request, 'version'),
-            self::STATE_INSTALLED,
+            PluginState::Installed,
             self::text($request, 'base_url'),
             is_array($manifest) ? $manifest : [],
+            0,
         );
+    }
+
+    /**
+     * This plugin after a change of its state.
+     */
+    public function inState(PluginState $state): self
+    {
+        $revision = $this->revision + 1;
+
+        return new self($this->id, $this->name, $this->version, $state, $this->baseUrl, $this->manifest, $revision);
+    }
+
+    public function hooks(): HookRegistrations
+    {
+        return HookRegistrations::ofManifest($this->manifest);
     }
 
     /**
@@ -55,7 +74,7 @@ final readonly class Plugin
             'id' => $this->id,
             'name' => $this->name,
             'version' => $this->version,
-            'state' => $this->state,
+            'state' => $this->state->value,
             'base_url' => $this->baseUrl,
             'manifest' => $this->manifest === [] ? new stdClass() : $this->manifest,
         ];
