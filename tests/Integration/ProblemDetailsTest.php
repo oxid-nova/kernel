@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Integration;
 
 use OxidNova\Kernel\Tests\Support\Contract;
+use OxidNova\Kernel\Kernel;
 use OxidNova\Kernel\Tests\Support\FixtureProject;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
 use PHPUnit\Framework\TestCase;
@@ -22,28 +23,39 @@ final class ProblemDetailsTest extends TestCase
 
     public function testUnknownPathIsAProblemWithStatus404(): void
     {
-        $response = FixtureProject::create()->kernel()->handle(Request::create('/v1/nothing-here?token=4711'));
+        $response = $this->runtime()->handle(Request::create('/v1/nothing-here?token=4711'));
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame('application/problem+json', $response->headers->get('Content-Type'));
-        self::assertSame('', Contract::violationsOfProblem($response));
+        self::assertSame('', Contract::problemErrors($response));
         self::assertStringNotContainsString('nothing-here', (string) $response->getContent());
         self::assertStringNotContainsString('4711', (string) $response->getContent());
     }
 
     public function testWrongMethodIsAProblemWithStatus405(): void
     {
-        $response = FixtureProject::create()->kernel()->handle(Request::create('/v1/health', 'POST'));
+        $response = $this->runtime()->handle(Request::create('/v1/health', 'POST'));
 
         self::assertSame(405, $response->getStatusCode());
         self::assertSame('GET', $response->headers->get('Allow'));
-        self::assertSame('', Contract::violationsOfProblem($response));
+        self::assertSame('', Contract::problemErrors($response));
     }
 
     public function testPathWithoutTheVersionPrefixIsNotServed(): void
     {
-        $response = FixtureProject::create()->kernel()->handle(Request::create('/health'));
+        $response = $this->runtime()->handle(Request::create('/health'));
 
         self::assertSame(404, $response->getStatusCode());
+    }
+
+    /**
+     * A runtime after its container start: the audit log needs its table.
+     */
+    private function runtime(): Kernel
+    {
+        $project = FixtureProject::create();
+        $project->migrate();
+
+        return $project->kernel();
     }
 }

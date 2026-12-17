@@ -30,7 +30,7 @@ final class HealthEndpointTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('application/json', $response->headers->get('Content-Type'));
-        self::assertSame('', Contract::violationsOfResponse('/health', 'get', $response));
+        self::assertSame('', Contract::responseErrors('getHealth', $response));
         $body = self::body($response);
         self::assertSame('healthy', $body['status']);
         self::assertSame(['v1'], $body['api_versions']);
@@ -48,30 +48,52 @@ final class HealthEndpointTest extends TestCase
         $response = $this->health(FixtureProject::create()->withModule(EmptyModule::class));
 
         self::assertSame('3.4.0', self::body($response)['domain_version']);
-        self::assertSame('', Contract::violationsOfResponse('/health', 'get', $response));
+        self::assertSame('', Contract::responseErrors('getHealth', $response));
     }
 
     public function testRuntimeIsUnhealthyWhenTheDatabaseDoesNotAnswer(): void
     {
         TestDatabase::giveToKernel(TestDatabase::unreachableUrl());
 
-        $response = $this->health(FixtureProject::create());
+        $response = FixtureProject::create()->kernel()->handle(Request::create('/v1/health'));
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('unhealthy', self::body($response)['status']);
-        self::assertSame('', Contract::violationsOfResponse('/health', 'get', $response));
+        self::assertSame('', Contract::responseErrors('getHealth', $response));
     }
 
     public function testRuntimeIsUnhealthyUntilTheMigrationsAreComplete(): void
     {
-        $response = $this->health(FixtureProject::create()->withModule(MigratingModule::class));
+        $project = FixtureProject::create()->withModule(MigratingModule::class);
+
+        $response = $project->kernel()->handle(Request::create('/v1/health'));
 
         self::assertSame('unhealthy', self::body($response)['status']);
     }
 
+    /**
+     * The image is immutable: migrations that are complete stay complete while the worker lives. A worker
+     * computes the state of the migrations one time, not for each health request.
+     */
+    public function testWorkerDoesNotReadTheMigrationStateAgainAfterItWasComplete(): void
+    {
+        $project = FixtureProject::create();
+        $project->migrate();
+        $kernel = $project->kernel();
+        self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
+        $connection = TestDatabase::connect();
+        $connection->executeStatement('DROP TABLE kernel_migration_versions');
+        $connection->close();
+
+        self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
+        self::assertSame('unhealthy', self::body($project->kernel()->handle(Request::create('/v1/health')))['status']);
+    }
+
     public function testRuntimeGetsANewConnectionWhenTheDatabaseClosedTheOldOne(): void
     {
-        $kernel = FixtureProject::create()->kernel();
+        $project = FixtureProject::create();
+        $project->migrate();
+        $kernel = $project->kernel();
         self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
 
         self::closeEachOtherConnection();
@@ -79,8 +101,13 @@ final class HealthEndpointTest extends TestCase
         self::assertSame('healthy', self::body($kernel->handle(Request::create('/v1/health')))['status']);
     }
 
+    /**
+     * The health of a runtime whose container start applied the migrations.
+     */
     private function health(FixtureProject $project): Response
     {
+        $project->migrate();
+
         return $project->kernel()->handle(Request::create('/v1/health'));
     }
 

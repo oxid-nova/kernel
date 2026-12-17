@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace OxidNova\Kernel;
 
 use Composer\InstalledVersions;
+use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Module\ModuleLoader;
 use OxidNova\KernelContracts\Module;
+use OxidNova\PlatformContracts\Api\MerchantApi;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -19,6 +21,8 @@ use Symfony\Component\HttpKernel\Kernel as SymfonyKernel;
 final class Kernel extends SymfonyKernel
 {
     private const string PACKAGE = 'oxid-nova/kernel';
+    /** The migrations of the tables that the kernel owns. */
+    private const array MIGRATIONS = ['OxidNova\\Kernel\\Schema' => __DIR__ . '/Schema'];
 
     /**
      * @param string $projectDirectory the directory of the runtime: its "composer.json" and "vendor"
@@ -63,7 +67,8 @@ final class Kernel extends SymfonyKernel
         $kernelVersion = (string) InstalledVersions::getPrettyVersion(self::PACKAGE);
         $container->setParameter('oxid_nova.kernel_version', $kernelVersion);
         $container->setParameter('oxid_nova.domain_version', $loader->domainVersion());
-        $container->setParameter('oxid_nova.migration_paths', array_merge([], ...$paths));
+        $container->setParameter('oxid_nova.migration_paths', array_merge(self::MIGRATIONS, ...$paths));
+        $container->setParameter('oxid_nova.operations', OperationCatalog::compile(MerchantApi::version1()));
         foreach ($modules as $module) {
             $module->registerServices($container);
         }

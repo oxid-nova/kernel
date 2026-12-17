@@ -1,7 +1,11 @@
-# Web server of the platform runtime. Plain HTTP on port 8080 inside the private network; mutual TLS comes
-# with the authentication sprint. Each request goes to the worker script of the kernel.
+# Web server of the platform runtime: FrankenPHP in worker mode, with two listeners.
+#
+#   :8443            the API. Mutual TLS: a request without a client certificate that the certificate
+#                    authority of the deployment signed is refused in the TLS handshake.
+#   127.0.0.1:8080   plain HTTP inside the container only, for the container health check. It serves
+#                    GET /v1/health and nothing else.
 {
-	auto_https off
+	auto_https disable_redirects
 	admin off
 	persist_config off
 	# Graceful shutdown: running requests get this time to end after the stop signal.
@@ -15,7 +19,32 @@
 	}
 }
 
-:8080 {
+https://:8443 {
+	tls {$PLATFORM_TLS_CERTIFICATE} {$PLATFORM_TLS_KEY} {
+		client_auth {
+			mode require_and_verify
+			trust_pool file {$PLATFORM_TLS_CLIENT_CA}
+		}
+	}
 	root /app/vendor/oxid-nova/kernel/public
-	php_server
+	php_server {
+		# The kernel knows a client by the fingerprint of its verified certificate. A request cannot set
+		# this variable: PHP gives request headers the prefix "HTTP_".
+		env TLS_CLIENT_FINGERPRINT {http.request.tls.client.fingerprint}
+	}
+}
+
+http://:8080 {
+	bind 127.0.0.1
+	root /app/vendor/oxid-nova/kernel/public
+	@health {
+		method GET
+		path /v1/health
+	}
+	handle @health {
+		php_server
+	}
+	handle {
+		respond 404
+	}
 }

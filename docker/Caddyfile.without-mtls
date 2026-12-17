@@ -1,0 +1,22 @@
+# Development only (architecture, section 16.3.3 rule 12): the API on plain HTTP, without mutual TLS.
+# The start script uses this file only when PLATFORM_DEV_API_WITHOUT_MTLS=1 is set.
+# The kernel knows a client by its certificate. Without one, only the operations that the contract declares
+# without security answer: this file gives no way around authentication.
+{
+	auto_https off
+	admin off
+	persist_config off
+	grace_period 25s
+
+	frankenphp {
+		worker {
+			file /app/vendor/oxid-nova/kernel/public/index.php
+			num {$PLATFORM_WORKER_COUNT}
+		}
+	}
+}
+
+:8080 {
+	root /app/vendor/oxid-nova/kernel/public
+	php_server
+}

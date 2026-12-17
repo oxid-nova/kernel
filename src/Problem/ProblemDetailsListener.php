@@ -14,7 +14,8 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
  * Turns each failure of a request into RFC 9457 problem details ("schemas/common/error.json").
  *
  * The text of a failure can hold request data, SQL or a DSN. Thus, the response and the log get only the
- * class of the failure and the status, never its text or its stack trace.
+ * class of the failure and the status, never its text or its stack trace. An ApiProblem is the exception:
+ * its texts are fixed, and the caller needs them.
  */
 final readonly class ProblemDetailsListener
 {
@@ -36,6 +37,7 @@ final readonly class ProblemDetailsListener
         }
         $titles = Response::$statusTexts;
         $problem = ['type' => 'about:blank', 'title' => $titles[$status] ?? 'Error', 'status' => $status];
+        $problem += $failure instanceof ApiProblem ? $failure->members() : [];
         $headers = ['Content-Type' => self::CONTENT_TYPE] + $headers;
 
         $event->setResponse(new JsonResponse($problem, $status, $headers));

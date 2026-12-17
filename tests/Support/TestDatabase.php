@@ -57,9 +57,9 @@ final class TestDatabase
     public static function reset(): void
     {
         $connection = self::connect();
-        foreach ($connection->createSchemaManager()->listTableNames() as $table) {
-            $connection->executeStatement('DROP TABLE ' . $connection->quoteIdentifier($table));
-        }
+        $manager = $connection->createSchemaManager();
+        // Foreign keys first, then the tables.
+        $manager->dropSchemaObjects($manager->introspectSchema());
         $connection->close();
     }
 
@@ -70,5 +70,23 @@ final class TestDatabase
         $connection->close();
 
         return $exists;
+    }
+
+    /**
+     * @return list<array<string, string|int|null>> the rows of a query, for the assertions of a test
+     */
+    public static function rows(string $sql): array
+    {
+        $connection = self::connect();
+        $rows = [];
+        foreach ($connection->fetchAllAssociative($sql) as $row) {
+            $rows[] = array_map(static fn (mixed $value): string|int|null => match (true) {
+                is_int($value), is_string($value), $value === null => $value,
+                default => throw new RuntimeException('A column holds a value that is not text or a number.'),
+            }, $row);
+        }
+        $connection->close();
+
+        return $rows;
     }
 }
