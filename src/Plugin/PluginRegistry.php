@@ -11,7 +11,7 @@ use OxidNova\Kernel\Database\UtcTime;
 use OxidNova\Kernel\Problem\ApiProblem;
 
 /**
- * The plugin registry of the kernel. A plugin belongs to the client that registered it.
+ * The plugin registry of the kernel.
  */
 final readonly class PluginRegistry
 {
@@ -26,12 +26,11 @@ final readonly class PluginRegistry
     /**
      * @throws ApiProblem when a plugin with the name exists
      */
-    public function register(string $clientId, Plugin $plugin): void
+    public function register(Plugin $plugin): void
     {
         try {
             $this->connection->insert('kernel_plugins', [
                 'id' => $plugin->id,
-                'client_id' => $clientId,
                 'name' => $plugin->name,
                 'version' => $plugin->version,
                 'state' => $plugin->state->value,
@@ -56,12 +55,15 @@ final readonly class PluginRegistry
     }
 
     /**
-     * @return list<Plugin> the plugins that handle hooks and receive events
+     * The plugins that handle hooks and receive events, locked for the transaction of the caller: until it
+     * ends, no other request can change or remove one of them.
+     *
+     * @return list<Plugin>
      */
-    public function enabled(): array
+    public function lockEnabled(): array
     {
-        $state = PluginState::Enabled->value;
-        $rows = $this->connection->fetchAllAssociative(self::SELECT . ' WHERE state = ?', [$state]);
+        $sql = self::SELECT . ' WHERE state = ? ORDER BY id FOR UPDATE';
+        $rows = $this->connection->fetchAllAssociative($sql, [PluginState::Enabled->value]);
 
         return array_map(static fn (array $row): Plugin => self::plugin(new Row($row)), $rows);
     }

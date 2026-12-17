@@ -39,6 +39,14 @@ final readonly class Api
     }
 
     /**
+     * A worker container of the same image: a console command in its own process.
+     */
+    public function worker(string ...$arguments): ConsoleProcess
+    {
+        return ConsoleProcess::start($this->project, ...$arguments);
+    }
+
+    /**
      * A second platform node: another kernel of the same image on the same database.
      */
     public function otherNode(): self

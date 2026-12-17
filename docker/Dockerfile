@@ -1,11 +1,12 @@
 # kernel-base: the base image of the platform runtime image (architecture, section 8).
-# FrankenPHP in worker mode, the PHP extensions of both database engines, Composer for the build of the
+# FrankenPHP in worker mode, the PHP extensions of both database engines and of the RabbitMQ transport (amqp;
+# pcntl lets a worker command end its work on the stop signal), Composer for the build of the
 # runtime image, and the start script. It holds no application code: the runtime image adds its
 # composer.json and installs the kernel and the domain modules.
 FROM composer:2 AS composer
 FROM dunglas/frankenphp:1-php8.4
 
-RUN install-php-extensions pdo_mysql pdo_pgsql intl opcache zip \
+RUN install-php-extensions pdo_mysql pdo_pgsql intl opcache zip amqp pcntl \
     && apt-get update && apt-get install -y --no-install-recommends git unzip \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 platform \

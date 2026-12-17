@@ -6,11 +6,13 @@ namespace OxidNova\Kernel\Health;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DatabaseFailure;
+use OxidNova\Kernel\Event\Queue;
 use OxidNova\Kernel\Migration\Migrator;
 use Psr\Log\LoggerInterface;
 
 /**
- * The runtime is healthy when its database answers and each migration is applied.
+ * The runtime is healthy when its database answers and each migration is applied. A healthy runtime
+ * reports the queue metrics; the statement that reads them is also the check that the database answers.
  *
  * The migration state costs several queries. The image is immutable, so migrations that are complete stay
  * complete while the worker lives: the worker keeps that one fact. It is a fact of the installation, not
@@ -23,23 +25,34 @@ final class HealthCheck
     public function __construct(
         private readonly Connection $connection,
         private readonly Migrator $migrator,
+        private readonly Queue $queue,
         private readonly LoggerInterface $logger,
     ) {
     }
 
-    public function status(): HealthStatus
+    public function report(): HealthReport
     {
         try {
-            $this->connection->executeQuery($this->connection->getDatabasePlatform()->getDummySelectSQL());
+            if (!$this->migrationsAreComplete()) {
+                return HealthReport::unhealthy();
+            }
 
-            $this->migrationsAreComplete = $this->migrationsAreComplete || $this->migrator->isComplete();
-
-            return $this->migrationsAreComplete ? HealthStatus::Healthy : HealthStatus::Unhealthy;
+            return HealthReport::healthy($this->queue->metrics());
         } catch (DatabaseFailure $failure) {
             // The text of a database failure can hold the DSN, so only the class is written.
             $this->logger->error('Health check: the database failed ({class}).', ['class' => $failure::class]);
 
-            return HealthStatus::Unhealthy;
+            return HealthReport::unhealthy();
         }
+    }
+
+    private function migrationsAreComplete(): bool
+    {
+        if ($this->migrationsAreComplete) {
+            return true;
+        }
+        $this->connection->executeQuery($this->connection->getDatabasePlatform()->getDummySelectSQL());
+
+        return $this->migrationsAreComplete = $this->migrator->isComplete();
     }
 }

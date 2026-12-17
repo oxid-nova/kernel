@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Plugin;
 
+use OxidNova\Kernel\Auth\Caller;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * POST /v1/plugins/{pluginId}/disable of the public contract (operation "disablePlugin").
@@ -15,8 +17,10 @@ final readonly class DisablePluginController
     {
     }
 
-    public function __invoke(string $pluginId): JsonResponse
+    public function __invoke(string $pluginId, Request $request): JsonResponse
     {
-        return new JsonResponse($this->lifecycle->disable($pluginId)->toContract());
+        $plugin = $this->lifecycle->disable($pluginId, Caller::ofRequest($request)->clientId);
+
+        return new JsonResponse($plugin->toContract());
     }
 }

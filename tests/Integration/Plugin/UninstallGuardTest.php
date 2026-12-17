@@ -97,8 +97,8 @@ final class UninstallGuardTest extends TestCase
     public static function hooksAndTheirFailureMode(): iterable
     {
         yield 'payment hooks are always closed' => [['hook' => 'payment.capture@1'], 409];
-        yield 'a payment hook stays closed when the manifest says open' => [
-            ['hook' => 'payment.refund@1', 'failure_mode' => 'open'],
+        yield 'a payment hook that the manifest names closed' => [
+            ['hook' => 'payment.refund@1', 'failure_mode' => 'closed'],
             409,
         ];
         yield 'payment void' => [['hook' => 'payment.void@1'], 409];
@@ -115,8 +115,8 @@ final class UninstallGuardTest extends TestCase
             ['hook' => 'checkout.order.before_place@1', 'failure_mode' => 'open'],
             204,
         ];
-        yield 'a pricing hook stays open when the manifest says closed' => [
-            ['hook' => 'pricing.tax.calculate@1', 'failure_mode' => 'closed'],
+        yield 'a pricing hook that the manifest names open' => [
+            ['hook' => 'pricing.tax.calculate@1', 'failure_mode' => 'open'],
             204,
         ];
     }

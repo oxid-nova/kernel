@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Plugin;
 
-use Doctrine\DBAL\Connection;
 use JsonException;
 use OxidNova\Kernel\Api\IdempotencyKeys;
 use OxidNova\Kernel\Api\StoredResponse;
@@ -15,8 +14,9 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * POST /v1/plugins of the public contract (operation "registerPlugin"). The plugin and the result for the
- * idempotency key are written in one transaction: a refused request writes nothing.
+ * POST /v1/plugins of the public contract (operation "registerPlugin"). The plugin, its event and the
+ * result for the idempotency key are written in the transaction of the request: a refused request writes
+ * nothing.
  */
 final readonly class RegisterPluginController
 {
@@ -24,9 +24,8 @@ final readonly class RegisterPluginController
 
     public function __construct(
         private MerchantApi $api,
-        private PluginRegistry $plugins,
+        private PluginLifecycle $lifecycle,
         private IdempotencyKeys $keys,
-        private Connection $connection,
     ) {
     }
 
@@ -41,15 +40,11 @@ final readonly class RegisterPluginController
         }
         $plugin = $this->pluginOf($body);
         $request->attributes->set(Plugin::REQUEST_ATTRIBUTE, $plugin->id);
-        $result = $this->connection->transactional(function () use ($clientId, $key, $body, $plugin): StoredResponse {
-            $this->plugins->register($clientId, $plugin);
-            $result = new StoredResponse(201, json_encode($plugin->toContract(), JSON_THROW_ON_ERROR));
-            if ($key !== null) {
-                $this->keys->remember($clientId, self::OPERATION, $key, $body, $result);
-            }
-
-            return $result;
-        });
+        $this->lifecycle->install($plugin, $clientId);
+        $result = new StoredResponse(201, json_encode($plugin->toContract(), JSON_THROW_ON_ERROR));
+        if ($key !== null) {
+            $this->keys->remember($clientId, self::OPERATION, $key, $body, $result);
+        }
 
         return $result->toResponse();
     }
@@ -66,6 +61,10 @@ final readonly class RegisterPluginController
         $data = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
         if ($errors !== [] || !is_array($data)) {
             throw ApiProblem::invalid($errors);
+        }
+        $refusals = RegistrationRules::refusals($data);
+        if ($refusals !== []) {
+            throw ApiProblem::invalid($refusals);
         }
 
         return Plugin::installed($data);

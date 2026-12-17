@@ -45,6 +45,47 @@ enum Engine: string
     }
 
     /**
+     * @return string a statement that waits for the lock with the name of its parameter, and then gives 1
+     */
+    public function lockStatement(): string
+    {
+        return match ($this) {
+            self::MySql => 'SELECT GET_LOCK(?, -1)',
+            self::PostgreSql => 'SELECT 1 FROM (SELECT pg_advisory_lock(hashtext(?))) AS held',
+        };
+    }
+
+    /**
+     * @return string a statement that releases the lock with the name of its parameter
+     */
+    public function unlockStatement(): string
+    {
+        return match ($this) {
+            self::MySql => 'SELECT RELEASE_LOCK(?)',
+            self::PostgreSql => 'SELECT pg_advisory_unlock(hashtext(?))',
+        };
+    }
+
+    /**
+     * The planner of each engine reads the first entry of an index on ($isNull, $column) only for its own
+     * form of the statement; with the other form it reads each row that the condition selects.
+     *
+     * @return string a statement that gives the smallest value of the column in the rows where the other
+     *                column is NULL, as "oldest", or no row
+     */
+    public function oldestStatement(string $table, string $column, string $isNull): string
+    {
+        $order = match ($this) {
+            self::MySql => $column,
+            self::PostgreSql => $isNull . ', ' . $column,
+        };
+
+        $sql = 'SELECT %2$s AS oldest FROM %1$s WHERE %3$s IS NULL ORDER BY %4$s LIMIT 1';
+
+        return sprintf($sql, $table, $column, $isNull, $order);
+    }
+
+    /**
      * @param string $serverVersion the version text that the server reports
      */
     public function assertSupports(string $serverVersion): void

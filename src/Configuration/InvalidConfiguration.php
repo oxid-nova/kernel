@@ -1,0 +1,21 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OxidNova\Kernel\Configuration;
+
+use RuntimeException;
+
+/**
+ * A variable of the deployment is missing or not valid. The runtime does not start.
+ */
+final class InvalidConfiguration extends RuntimeException
+{
+    public static function instanceId(): self
+    {
+        return new self(
+            'Set PLATFORM_INSTANCE_ID to the identifier of this installation: 1 to 64 characters of letters, '
+            . 'digits, ".", "_" and "-". Each event carries it as "source".',
+        );
+    }
+}

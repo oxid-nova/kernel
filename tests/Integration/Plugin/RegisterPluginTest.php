@@ -6,7 +6,9 @@ namespace OxidNova\Kernel\Tests\Integration\Plugin;
 
 use OxidNova\Kernel\Tests\Support\Api;
 use OxidNova\Kernel\Tests\Support\Contract;
+use OxidNova\Kernel\Tests\Support\Operator;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -41,7 +43,7 @@ final class RegisterPluginTest extends TestCase
         self::assertSame(self::PLUGIN['name'], $plugin['name']);
         self::assertSame(self::PLUGIN['manifest'], $plugin['manifest']);
         self::assertNotSame('', $plugin['id']);
-        self::assertSame(['erp'], array_column(self::plugins(), 'client_id'));
+        self::assertCount(1, self::plugins());
     }
 
     public function testManifestWithAHookThatTheContractDoesNotKnowIsRefusedWithTheField(): void
@@ -175,6 +177,94 @@ final class RegisterPluginTest extends TestCase
 
         self::assertSame(422, $response->getStatusCode());
         self::assertCount(0, self::plugins());
+    }
+
+    /**
+     * The columns hold 190 and 64 characters. A longer value is a refusal with the field, not a failure
+     * of the database (requirements review after sprint 05, finding F-4).
+     */
+    #[DataProvider('tooLong')]
+    public function testValueThatIsLongerThanItsLimitIsRefusedWithTheField(string $field, int $limit): void
+    {
+        $operator = Operator::of(Api::boot());
+
+        $accepted = $operator->tryToRegister([$field => str_repeat('a', $limit)]);
+        $refused = $operator->tryToRegister(['name' => 'acme/other', $field => str_repeat('b', $limit + 1)]);
+
+        self::assertSame(201, $accepted->getStatusCode(), (string) $accepted->getContent());
+        self::assertSame(422, $refused->getStatusCode(), (string) $refused->getContent());
+        self::assertSame('', Contract::problemErrors($refused));
+        self::assertSame(['/' . $field], array_column((array) Contract::body($refused)['errors'], 'field'));
+        self::assertCount(1, self::plugins());
+    }
+
+    /**
+     * @return iterable<string, array{string, int}>
+     */
+    public static function tooLong(): iterable
+    {
+        yield 'name' => ['name', 190];
+        yield 'version' => ['version', 64];
+    }
+
+    /**
+     * The platform selects the failure mode of most hooks itself. A manifest that names a mode which the
+     * platform does not use for the hook is refused: a mode is never ignored without a message (owner
+     * decision 2026-12-17, review story R-9).
+     *
+     * @param array<string, string> $registration
+     */
+    #[DataProvider('unusedFailureModes')]
+    public function testFailureModeThatThePlatformDoesNotUseForTheHookIsRefused(array $registration): void
+    {
+        $operator = Operator::of(Api::boot());
+
+        $response = $operator->tryToRegister(['manifest' => ['api' => 'v1', 'hooks' => [$registration]]]);
+
+        self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('', Contract::problemErrors($response));
+        $fields = array_column((array) Contract::body($response)['errors'], 'field');
+        self::assertSame(['/manifest/hooks/0/failure_mode'], $fields);
+        self::assertCount(0, self::plugins());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function unusedFailureModes(): iterable
+    {
+        $payment = ['hook' => 'payment.capture@1', 'endpoint' => '/hooks/capture'];
+        $pricing = ['hook' => 'pricing.line_items.calculate@1', 'endpoint' => '/hooks/pricing'];
+        yield 'open for a hook that is always closed' => [$payment + ['failure_mode' => 'open']];
+        yield 'closed for a hook that is always open' => [$pricing + ['failure_mode' => 'closed']];
+    }
+
+    /**
+     * @param array<string, string> $registration
+     */
+    #[DataProvider('usedFailureModes')]
+    public function testFailureModeThatThePlatformUsesForTheHookIsAccepted(array $registration): void
+    {
+        $operator = Operator::of(Api::boot());
+
+        $response = $operator->tryToRegister(['manifest' => ['api' => 'v1', 'hooks' => [$registration]]]);
+
+        self::assertSame(201, $response->getStatusCode(), (string) $response->getContent());
+    }
+
+    /**
+     * @return iterable<string, array{array<string, string>}>
+     */
+    public static function usedFailureModes(): iterable
+    {
+        $payment = ['hook' => 'payment.capture@1', 'endpoint' => '/hooks/capture'];
+        $pricing = ['hook' => 'pricing.line_items.calculate@1', 'endpoint' => '/hooks/pricing'];
+        $cart = ['hook' => 'checkout.cart.validate@1', 'endpoint' => '/hooks/cart'];
+        yield 'closed for a hook that is always closed' => [$payment + ['failure_mode' => 'closed']];
+        yield 'open for a hook that is always open' => [$pricing + ['failure_mode' => 'open']];
+        yield 'closed for a hook that the merchant decides' => [$cart + ['failure_mode' => 'closed']];
+        yield 'open for a hook that the merchant decides' => [$cart + ['failure_mode' => 'open']];
+        yield 'no mode' => [$payment];
     }
 
     /**

@@ -5,52 +5,70 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Plugin;
 
 use Closure;
-use Doctrine\DBAL\Connection;
 use OxidNova\Kernel\Auth\ClientRegistry;
 use OxidNova\Kernel\Problem\ApiProblem;
+use OxidNova\KernelContracts\EventRecorder;
 
 /**
- * Enable, disable and uninstall of a registered plugin on a live system (architecture document, section
+ * Registration, enable, disable and uninstall of a plugin on a live system (architecture document, section
  * 9.6). The platform loads no code of a plugin, so a change is a change of the registration only.
+ *
+ * Each accepted change records the event "plugin.state_changed@1" (rule 5). The change and its event are
+ * saved in the transaction of the request.
  */
 final readonly class PluginLifecycle
 {
+    private const string EVENT = 'plugin.state_changed';
+    /** The values of the event for "no plugin": before the registration and after the uninstall. */
+    private const string NONE = 'none';
+    private const string UNINSTALLED = 'uninstalled';
+
     public function __construct(
         private PluginRegistry $plugins,
         private UninstallGuard $guard,
         private ClientRegistry $clients,
-        private Connection $connection,
+        private EventRecorder $events,
     ) {
     }
 
-    public function enable(string $pluginId): Plugin
+    /**
+     * @param string $changedBy the client that makes the change
+     *
+     * @throws ApiProblem when a plugin with the name exists
+     */
+    public function install(Plugin $plugin, string $changedBy): void
     {
-        return $this->change($pluginId, static fn (PluginState $state): PluginState => $state->enabled());
+        $this->plugins->register($plugin);
+        $this->recordChange($plugin->id, self::NONE, $plugin->state->value, $changedBy);
     }
 
-    public function disable(string $pluginId): Plugin
+    public function enable(string $pluginId, string $changedBy): Plugin
     {
-        return $this->change($pluginId, static fn (PluginState $state): PluginState => $state->disabled());
+        return $this->change($pluginId, static fn (PluginState $state): PluginState => $state->enabled(), $changedBy);
+    }
+
+    public function disable(string $pluginId, string $changedBy): Plugin
+    {
+        return $this->change($pluginId, static fn (PluginState $state): PluginState => $state->disabled(), $changedBy);
     }
 
     /**
      * Deletes the registration and revokes the credentials of the module: its clients and their tokens.
      * The data of the merchant application stays.
      */
-    public function uninstall(string $pluginId): void
+    public function uninstall(string $pluginId, string $changedBy): void
     {
         $plugin = $this->plugins->find($pluginId) ?? throw ApiProblem::notFound();
         $this->guard->check($plugin);
-        $this->connection->transactional(function () use ($plugin): void {
-            $this->plugins->remove($plugin);
-            $this->clients->removeClientsOfPlugin($plugin->name);
-        });
+        $this->plugins->remove($plugin);
+        $this->clients->removeClientsOfPlugin($plugin->name);
+        $this->recordChange($plugin->id, $plugin->state->value, self::UNINSTALLED, $changedBy);
     }
 
     /**
      * @param Closure(PluginState): PluginState $next the state machine gives the next state or refuses
      */
-    private function change(string $pluginId, Closure $next): Plugin
+    private function change(string $pluginId, Closure $next, string $changedBy): Plugin
     {
         $plugin = $this->plugins->find($pluginId) ?? throw ApiProblem::notFound();
         try {
@@ -58,7 +76,19 @@ final readonly class PluginLifecycle
         } catch (TransitionRefused $refusal) {
             throw ApiProblem::conflict($refusal->getMessage());
         }
+        $changed = $this->plugins->changeState($plugin, $state);
+        $this->recordChange($plugin->id, $plugin->state->value, $state->value, $changedBy);
 
-        return $this->plugins->changeState($plugin, $state);
+        return $changed;
+    }
+
+    private function recordChange(string $pluginId, string $previousState, string $state, string $changedBy): void
+    {
+        $this->events->record(self::EVENT, 1, [
+            'plugin_id' => $pluginId,
+            'previous_state' => $previousState,
+            'state' => $state,
+            'changed_by' => $changedBy,
+        ]);
     }
 }

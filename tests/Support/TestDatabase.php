@@ -63,6 +63,16 @@ final class TestDatabase
         $connection->close();
     }
 
+    /**
+     * A change that a test makes to the database, for example to break a table.
+     */
+    public static function execute(string $sql): void
+    {
+        $connection = self::connect();
+        $connection->executeStatement($sql);
+        $connection->close();
+    }
+
     public static function hasTable(string $name): bool
     {
         $connection = self::connect();

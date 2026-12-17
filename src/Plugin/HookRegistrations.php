@@ -16,6 +16,8 @@ final readonly class HookRegistrations
     /** The merchant selects the failure mode of these hooks in the registration. The default is "open". */
     private const array AS_REGISTERED = ['checkout.cart.validate', 'checkout.order.before_place'];
 
+    private const string CLOSED = 'closed';
+
     /**
      * @param array<string, bool> $closedByHook hook name with version => the failure mode is "closed"
      */
@@ -37,6 +39,29 @@ final readonly class HookRegistrations
         }
 
         return new self($closedByHook);
+    }
+
+    /**
+     * A registration can name a failure mode. The platform uses it only for the hooks whose mode the
+     * merchant selects; for each other hook only the mode of the platform is a valid value.
+     *
+     * @param array<array-key, mixed> $manifest a manifest that agrees with the manifest schema
+     *
+     * @return list<int> the positions in the "hooks" list with a failure mode that the platform does not use
+     */
+    public static function positionsOfUnusedModes(array $manifest): array
+    {
+        $positions = [];
+        $registrations = is_array($manifest['hooks'] ?? null) ? array_values($manifest['hooks']) : [];
+        foreach ($registrations as $position => $registration) {
+            $hook = is_array($registration) ? ($registration['hook'] ?? null) : null;
+            $mode = is_array($registration) ? ($registration['failure_mode'] ?? null) : null;
+            if (is_string($hook) && is_string($mode) && ($mode === self::CLOSED) !== self::isClosed($hook, $mode)) {
+                $positions[] = $position;
+            }
+        }
+
+        return $positions;
     }
 
     /**
@@ -62,6 +87,6 @@ final readonly class HookRegistrations
             return true;
         }
 
-        return in_array($name, self::AS_REGISTERED, true) && $registeredMode === 'closed';
+        return in_array($name, self::AS_REGISTERED, true) && $registeredMode === self::CLOSED;
     }
 }

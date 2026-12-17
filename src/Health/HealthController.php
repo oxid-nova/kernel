@@ -22,14 +22,17 @@ final readonly class HealthController
 
     public function __invoke(): JsonResponse
     {
+        $report = $this->check->report();
         $body = [
-            'status' => $this->check->status()->value,
+            'status' => $report->status->value,
             'kernel_version' => $this->kernelVersion,
             'domain_version' => $this->domainVersion,
             'api_versions' => self::API_VERSIONS,
+            'queue' => $report->queue?->toContract(),
         ];
 
-        // A runtime without a domain module has no domain version: the field is left out.
+        // A runtime without a domain module has no domain version, and a runtime that cannot read its
+        // database has no queue metrics: the field is left out.
         return new JsonResponse(array_filter($body, static fn (mixed $value): bool => $value !== null));
     }
 }
