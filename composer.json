@@ -25,7 +25,7 @@
         "doctrine/dbal": "^4.6",
         "doctrine/migrations": "^3.10",
         "oxid-nova/kernel-contracts": "^0.2",
-        "oxid-nova/platform-contracts": "dev-sprint-07-delivery as 1.4.0",
+        "oxid-nova/platform-contracts": "^1.4",
         "symfony/amqp-messenger": "^7.4",
         "symfony/console": "^7.4",
         "symfony/framework-bundle": "^7.4",
