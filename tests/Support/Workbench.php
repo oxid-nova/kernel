@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Support;
 
 use Doctrine\DBAL\Connection;
+use OxidNova\Kernel\Database\OldRows;
 use OxidNova\Kernel\Delivery\Claims;
 use OxidNova\Kernel\Delivery\Cleanup;
 use OxidNova\Kernel\Delivery\DeliveryClientFactory;
@@ -99,12 +100,12 @@ final readonly class Workbench
 
     public function retention(): Retention
     {
-        return new Retention($this->connection);
+        return new Retention(new OldRows($this->connection));
     }
 
     public function cleanup(): Cleanup
     {
-        return new Cleanup($this->connection, new NullLogger());
+        return new Cleanup(new OldRows($this->connection), new NullLogger());
     }
 
     /**

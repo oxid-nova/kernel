@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Delivery;
 
-use Doctrine\DBAL\ArrayParameterType;
-use Doctrine\DBAL\Connection;
+use OxidNova\Kernel\Database\OldRows;
 use OxidNova\Kernel\Database\UtcTime;
 use OxidNova\Kernel\Event\MessengerTable;
 use OxidNova\Kernel\Event\OutboxTable;
@@ -23,9 +22,7 @@ final readonly class Cleanup
     /** Seconds after which a waiting event is removed: 7 days (section 9.6.4 rule 4; provisional). */
     private const int MAXIMUM_AGE = 604_800;
 
-    private const int BATCH = 1000;
-
-    public function __construct(private Connection $connection, private LoggerInterface $logger)
+    public function __construct(private OldRows $rows, private LoggerInterface $logger)
     {
     }
 
@@ -34,13 +31,16 @@ final readonly class Cleanup
      */
     public function run(): int
     {
-        $processed = self::before(self::RETENTION);
+        $processed = UtcTime::before(self::RETENTION);
         $delivered = DeliveryState::Delivered->value;
-        $removed = $this->remove(MessengerTable::TABLE, 'delivered_at < ?', [$processed])
-            + $this->remove(OutboxTable::TABLE, 'sent_at < ?', [$processed])
-            + $this->remove(DeliveryQueue::TABLE, 'state = ? AND finished_at < ?', [$delivered, $processed]);
-        $waiting = [DeliveryState::Waiting->value, self::before(self::MAXIMUM_AGE)];
-        $expired = $this->remove(DeliveryQueue::TABLE, 'state = ? AND created_at < ?', $waiting);
+        $removed = $this->rows->remove(MessengerTable::TABLE, ['id'], 'delivered_at < ?', [$processed])
+            + $this->rows->remove(OutboxTable::TABLE, ['id'], 'sent_at < ?', [$processed])
+            + $this->rows->remove(DeliveryQueue::TABLE, ['id'], 'state = ? AND finished_at < ?', [
+                $delivered,
+                $processed,
+            ]);
+        $waiting = [DeliveryState::Waiting->value, UtcTime::before(self::MAXIMUM_AGE)];
+        $expired = $this->rows->remove(DeliveryQueue::TABLE, ['id'], 'state = ? AND created_at < ?', $waiting);
         if ($expired > 0) {
             $this->logger->warning(
                 'Event delivery: {count} waiting events were older than the maximum age and are removed.',
@@ -49,29 +49,5 @@ final readonly class Cleanup
         }
 
         return $removed + $expired;
-    }
-
-    /**
-     * @param list<string> $parameters
-     */
-    private function remove(string $table, string $condition, array $parameters): int
-    {
-        $select = sprintf('SELECT id FROM %s WHERE %s', $table, $condition);
-        $sql = $this->connection->getDatabasePlatform()->modifyLimitQuery($select, self::BATCH);
-        $ids = $this->connection->fetchFirstColumn($sql, $parameters);
-        if ($ids === []) {
-            return 0;
-        }
-
-        return (int) $this->connection->executeStatement(
-            sprintf('DELETE FROM %s WHERE id IN (?)', $table),
-            [$ids],
-            [ArrayParameterType::INTEGER],
-        );
-    }
-
-    private static function before(int $seconds): string
-    {
-        return UtcTime::toDatabase(UtcTime::now()->modify('-' . $seconds . ' seconds'));
     }
 }

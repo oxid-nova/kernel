@@ -18,6 +18,7 @@ use OxidNova\Kernel\Database\ConnectionKeeper;
 use OxidNova\Kernel\Database\RequestTransaction;
 use OxidNova\Kernel\Database\ServerCheck;
 use OxidNova\Kernel\Delivery\Claims;
+use OxidNova\Kernel\Database\OldRows;
 use OxidNova\Kernel\Delivery\Cleanup;
 use OxidNova\Kernel\Delivery\DeadEventsCommand;
 use OxidNova\Kernel\Delivery\DeadLetters;
@@ -45,6 +46,7 @@ use OxidNova\Kernel\Event\RelayCommand;
 use OxidNova\Kernel\Event\SelectedTransport;
 use OxidNova\Kernel\Health\HealthCheck;
 use OxidNova\Kernel\Health\HealthController;
+use OxidNova\Kernel\Maintenance\Retention;
 use OxidNova\Kernel\Migration\MigrateCommand;
 use OxidNova\Kernel\Migration\MigrationLock;
 use OxidNova\Kernel\Migration\Migrator;
@@ -141,6 +143,8 @@ return static function (ContainerConfigurator $container): void {
             '%env(bool:default::PLATFORM_DEV_API_WITHOUT_MTLS)%',
         ]);
     $services->set(Dispatcher::class);
+    $services->set(OldRows::class);
+    $services->set(Retention::class);
     $services->set(Cleanup::class);
     $services->set(DeliveryGauge::class);
     $services->set(DeadLetters::class);
