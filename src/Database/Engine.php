@@ -56,6 +56,18 @@ enum Engine: string
     }
 
     /**
+     * @return string a statement that gives 1 when it took the lock with the name of its parameter, and 0
+     *                at once when another session holds it
+     */
+    public function tryLockStatement(): string
+    {
+        return match ($this) {
+            self::MySql => 'SELECT COALESCE(GET_LOCK(?, 0), 0)',
+            self::PostgreSql => 'SELECT CASE WHEN pg_try_advisory_lock(hashtext(?)) THEN 1 ELSE 0 END',
+        };
+    }
+
+    /**
      * @return string a statement that releases the lock with the name of its parameter
      */
     public function unlockStatement(): string
@@ -67,22 +79,30 @@ enum Engine: string
     }
 
     /**
-     * The planner of each engine reads the first entry of an index on ($isNull, $column) only for its own
-     * form of the statement; with the other form it reads each row that the condition selects.
+     * The planner of each engine reads an index on ($isNull, $columns) in the order of the columns only for
+     * its own form of the ORDER BY; with the other form it reads and sorts each row that the condition selects.
      *
+     * @param string $columns one column, or several with ", " between them
+     *
+     * @return string the ORDER BY columns that give the rows where $isNull is NULL in the order of $columns
+     */
+    public function orderOfUnset(string $isNull, string $columns): string
+    {
+        return match ($this) {
+            self::MySql => $columns,
+            self::PostgreSql => $isNull . ', ' . $columns,
+        };
+    }
+
+    /**
      * @return string a statement that gives the smallest value of the column in the rows where the other
      *                column is NULL, as "oldest", or no row
      */
     public function oldestStatement(string $table, string $column, string $isNull): string
     {
-        $order = match ($this) {
-            self::MySql => $column,
-            self::PostgreSql => $isNull . ', ' . $column,
-        };
-
         $sql = 'SELECT %2$s AS oldest FROM %1$s WHERE %3$s IS NULL ORDER BY %4$s LIMIT 1';
 
-        return sprintf($sql, $table, $column, $isNull, $order);
+        return sprintf($sql, $table, $column, $isNull, $this->orderOfUnset($isNull, $column));
     }
 
     /**

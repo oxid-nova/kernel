@@ -42,6 +42,44 @@ final class RuntimeConfigurationTest extends TestCase
         }
     }
 
+    public function testRuntimeWithoutASecretKeyDoesNotStart(): void
+    {
+        Environment::set(Environment::SECRET_KEY, null);
+
+        try {
+            FixtureProject::create()->migrate();
+            self::fail('The runtime started.');
+        } catch (InvalidConfiguration $refusal) {
+            self::assertStringContainsString('PLATFORM_SECRET_KEY', $refusal->getMessage());
+            self::assertFalse(TestDatabase::hasTable('kernel_plugins'), 'Nothing is migrated before the check.');
+        }
+    }
+
+    #[DataProvider('invalidSecretKeys')]
+    public function testSecretKeyThatIsNotValidStopsTheStartAndIsNotShown(string $secretKey): void
+    {
+        Environment::set(Environment::SECRET_KEY, $secretKey);
+
+        try {
+            FixtureProject::create()->migrate();
+            self::fail('The runtime started.');
+        } catch (InvalidConfiguration $refusal) {
+            self::assertStringNotContainsString($secretKey === '' ? 'no value' : $secretKey, $refusal->getMessage());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidSecretKeys(): iterable
+    {
+        yield 'empty' => [''];
+        yield 'too short' => [str_repeat('ab', 31)];
+        yield 'too long' => [str_repeat('ab', 33)];
+        yield 'not hexadecimal' => [str_repeat('xy', 32)];
+        yield 'upper case' => [str_repeat('AB', 32)];
+    }
+
     #[DataProvider('invalidInstanceIds')]
     public function testInstanceIdThatIsNotValidStopsTheStart(string $instanceId): void
     {

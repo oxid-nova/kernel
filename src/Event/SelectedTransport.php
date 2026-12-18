@@ -24,4 +24,9 @@ final readonly class SelectedTransport
     {
         return $this->transport()->queue($messengerTable, $outboxTable);
     }
+
+    public function bus(MessengerBus $messengerBus, BrokerBus $brokerBus): Bus
+    {
+        return $this->transport()->bus($messengerBus, $brokerBus);
+    }
 }

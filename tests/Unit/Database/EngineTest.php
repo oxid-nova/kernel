@@ -81,4 +81,14 @@ final class EngineTest extends TestCase
             'PostgreSQL 15' => [Engine::PostgreSql, '15.8', false],
         ];
     }
+
+    /**
+     * Each engine needs its own form of the ORDER BY to read an index on a column that is NULL in the
+     * wanted rows (found by the benchmarks of sprint 06 and by FanOutTest).
+     */
+    public function testOrderOfTheRowsWithAnUnsetColumnHasTheFormOfTheEngine(): void
+    {
+        self::assertSame('created_at, id', Engine::MySql->orderOfUnset('sent_at', 'created_at, id'));
+        self::assertSame('sent_at, created_at, id', Engine::PostgreSql->orderOfUnset('sent_at', 'created_at, id'));
+    }
 }

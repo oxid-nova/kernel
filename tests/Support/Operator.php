@@ -48,11 +48,53 @@ final readonly class Operator
     }
 
     /**
-     * @param array<string, mixed> $fields the fields that differ from the plugin of RegisterPluginTest
+     * @param array<string, mixed> $fields the fields that differ from the plugin of RegisterPluginTest; a
+     *                                     field with the value null is left out
      */
     public function tryToRegister(array $fields = []): Response
     {
-        return $this->send('POST', '/v1/plugins', $fields + RegisterPluginTest::PLUGIN);
+        $registration = array_filter(
+            $fields + RegisterPluginTest::PLUGIN,
+            static fn (mixed $value): bool => $value !== null,
+        );
+
+        return $this->send('POST', '/v1/plugins', $registration);
+    }
+
+    /**
+     * Registers a plugin that subscribes to the state changes of plugins. The test needs
+     * PLATFORM_DEV_API_WITHOUT_MTLS=1: the receiver of a test has no certificate.
+     *
+     * @param string $path the path of the receiver; it decides how the receiver answers
+     * @param string $onDisabled what the platform does with the events while the plugin is disabled
+     *
+     * @return string the ID of the new plugin, which is installed
+     */
+    public function subscriber(
+        string $name,
+        Receiver $receiver,
+        string $path = '/events',
+        string $onDisabled = 'keep',
+    ): string {
+        return $this->register([
+            'name' => $name,
+            'base_url' => $receiver->url,
+            'events_endpoint' => $path,
+            'manifest' => [
+                'api' => 'v1',
+                'events' => [['event' => 'plugin.state_changed@1', 'on_disabled' => $onDisabled]],
+            ],
+        ]);
+    }
+
+    /**
+     * Registers a plugin without events. The registration is one event for the subscribers.
+     *
+     * @return string the ID of the new plugin
+     */
+    public function plain(string $name): string
+    {
+        return $this->register(['name' => $name, 'events_endpoint' => null, 'manifest' => ['api' => 'v1']]);
     }
 
     /**

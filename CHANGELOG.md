@@ -2,6 +2,50 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.5.0 — 2026-12-18
+
+- Delivery of the events to the merchant applications (architecture document, sections 9.6 and 17;
+  `oxid-nova/platform-contracts` 1.4.0). The platform sends each event to each enabled plugin that subscribes
+  to it, as a signed HTTP POST (webhook `eventDelivery`), with each transport.
+- New worker `vendor/bin/kernel events:deliver`: it reads the bus, sends the events and removes the rows that
+  nothing needs. **Each installation must run it** (one container or more), also with the database transport.
+  It does not start without the three TLS variables (exception: `PLATFORM_DEV_API_WITHOUT_MTLS=1`). With
+  several workers, one reads the bus at a time, and each one sends.
+- `POST /v1/plugins` takes `events_endpoint`, the path for the events, next to `base_url`. A manifest with
+  events and no `events_endpoint`, or with an event that the contract does not have, answers 422.
+- **`base_url` must start with `https://`.** The registration answers 422 for another scheme. `http://` is
+  permitted only with `PLATFORM_DEV_API_WITHOUT_MTLS=1`. The worker sends the platform certificate as
+  client certificate and accepts a server certificate of the authority `PLATFORM_TLS_CLIENT_CA`.
+- Each registered plugin gets a signing key. The header `X-Platform-Signature` of a delivery is `sha256=` and
+  the HMAC-SHA256 of the body. `vendor/bin/kernel plugin:signing-key <plugin name>` makes a new key and shows
+  it one time.
+- **New required variable `PLATFORM_SECRET_KEY`** (64 hexadecimal characters in lower case, for example from
+  `openssl rand -hex 32`). The signing keys are encrypted with it. The runtime does not start without it. All
+  nodes and workers have the same value. Do not change it: a key that was sealed with another value cannot
+  be read.
+- One event at a time for each plugin, in the order of the bus; a response in 5 seconds; 8 retries from 10
+  seconds to 1 hour, then the event is dead. `events:dead` lists the dead events, `events:retry <delivery>`
+  sends one again. The values are provisional.
+- A disabled plugin: the events of a `keep` subscription wait, at most 7 days, and are sent after the enable.
+  The events of a `discard` subscription are not kept. An uninstall removes subscriptions and waiting events.
+  `GET /v1/plugins/{id}` shows `queued_events`.
+- Processed rows of `kernel_messages`, `kernel_outbox` and `kernel_deliveries` are removed after 24 hours.
+- `GET /v1/health` shows `delivery.lag_seconds` and `delivery.dead_events`.
+- With RabbitMQ, the worker also reads `kernel_messages`: the events from before a change of the transport
+  are delivered.
+- Schema: new tables `kernel_subscriptions` and `kernel_deliveries`; new columns `events_endpoint` and
+  `signing_key` of `kernel_plugins`; one index for the unprocessed rows of `kernel_messages` and of
+  `kernel_outbox`. The column `kernel_plugins.client_id` is removed (release 0.4.0 stopped to write it).
+
+Upgrade from 0.4.0:
+
+1. Set `PLATFORM_SECRET_KEY` for the runtime and for each worker.
+2. Start a container with the command `vendor/bin/kernel events:deliver`.
+3. A plugin that was registered before this version has no subscription and no signing key: it gets no
+   event. Uninstall it and register it again with `events_endpoint`.
+4. The new schema keeps each column that 0.4.0 writes. After a rollback to the image of 0.4.0, the events that
+   wait for a delivery stay in the database.
+
 ## 0.4.0 — 2026-12-17
 
 - Event bus with outbox (architecture document, section 17). A module records an event through

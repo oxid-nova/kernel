@@ -18,6 +18,7 @@ final readonly class Plugin
     /**
      * @param array<array-key, mixed> $manifest as the merchant application sent it
      * @param int $revision the number of state changes; a write names the revision that it read
+     * @param string|null $eventsEndpoint the path in the merchant application that receives the events
      */
     public function __construct(
         public string $id,
@@ -27,6 +28,7 @@ final readonly class Plugin
         public string $baseUrl,
         public array $manifest,
         public int $revision,
+        public ?string $eventsEndpoint,
     ) {
     }
 
@@ -38,6 +40,7 @@ final readonly class Plugin
     public static function installed(array $request): self
     {
         $manifest = $request['manifest'] ?? null;
+        $eventsEndpoint = $request['events_endpoint'] ?? null;
 
         return new self(
             bin2hex(random_bytes(16)),
@@ -47,6 +50,7 @@ final readonly class Plugin
             self::text($request, 'base_url'),
             is_array($manifest) ? $manifest : [],
             0,
+            is_string($eventsEndpoint) ? $eventsEndpoint : null,
         );
     }
 
@@ -55,9 +59,16 @@ final readonly class Plugin
      */
     public function inState(PluginState $state): self
     {
-        $revision = $this->revision + 1;
-
-        return new self($this->id, $this->name, $this->version, $state, $this->baseUrl, $this->manifest, $revision);
+        return new self(
+            $this->id,
+            $this->name,
+            $this->version,
+            $state,
+            $this->baseUrl,
+            $this->manifest,
+            $this->revision + 1,
+            $this->eventsEndpoint,
+        );
     }
 
     public function hooks(): HookRegistrations
@@ -70,14 +81,18 @@ final readonly class Plugin
      */
     public function toContract(): array
     {
-        return [
+        $plugin = [
             'id' => $this->id,
             'name' => $this->name,
             'version' => $this->version,
             'state' => $this->state->value,
             'base_url' => $this->baseUrl,
+            'events_endpoint' => $this->eventsEndpoint,
             'manifest' => $this->manifest === [] ? new stdClass() : $this->manifest,
         ];
+
+        // A plugin without events has no path for them: the field is left out.
+        return array_filter($plugin, static fn (mixed $value): bool => $value !== null);
     }
 
     /**

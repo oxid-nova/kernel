@@ -29,10 +29,11 @@ final readonly class HealthController
             'domain_version' => $this->domainVersion,
             'api_versions' => self::API_VERSIONS,
             'queue' => $report->queue?->toContract(),
+            'delivery' => $report->delivery?->toContract(),
         ];
 
         // A runtime without a domain module has no domain version, and a runtime that cannot read its
-        // database has no queue metrics: the field is left out.
+        // database has no metrics: the field is left out.
         return new JsonResponse(array_filter($body, static fn (mixed $value): bool => $value !== null));
     }
 }

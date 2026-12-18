@@ -3,6 +3,7 @@
 #
 #   server             apply the migrations, then start FrankenPHP in worker mode (default)
 #   <other command>    run it, for example: vendor/bin/kernel <console command>
+#                      The delivery worker (each transport) is: vendor/bin/kernel events:deliver
 #                      The relay worker of the RabbitMQ transport is: vendor/bin/kernel outbox:relay
 #
 # The API needs mutual TLS. The deployment gives three files:

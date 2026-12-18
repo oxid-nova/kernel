@@ -6,13 +6,15 @@ namespace OxidNova\Kernel\Health;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception as DatabaseFailure;
+use OxidNova\Kernel\Delivery\DeliveryGauge;
 use OxidNova\Kernel\Event\Queue;
 use OxidNova\Kernel\Migration\Migrator;
 use Psr\Log\LoggerInterface;
 
 /**
  * The runtime is healthy when its database answers and each migration is applied. A healthy runtime
- * reports the queue metrics; the statement that reads them is also the check that the database answers.
+ * reports the metrics of the event bus and of the delivery; the statements that read them are also the
+ * check that the database answers.
  *
  * The migration state costs several queries. The image is immutable, so migrations that are complete stay
  * complete while the worker lives: the worker keeps that one fact. It is a fact of the installation, not
@@ -26,6 +28,7 @@ final class HealthCheck
         private readonly Connection $connection,
         private readonly Migrator $migrator,
         private readonly Queue $queue,
+        private readonly DeliveryGauge $delivery,
         private readonly LoggerInterface $logger,
     ) {
     }
@@ -37,7 +40,7 @@ final class HealthCheck
                 return HealthReport::unhealthy();
             }
 
-            return HealthReport::healthy($this->queue->metrics());
+            return HealthReport::healthy($this->queue->metrics(), $this->delivery->read());
         } catch (DatabaseFailure $failure) {
             // The text of a database failure can hold the DSN, so only the class is written.
             $this->logger->error('Health check: the database failed ({class}).', ['class' => $failure::class]);

@@ -6,6 +6,8 @@ namespace OxidNova\Kernel\Plugin;
 
 use Closure;
 use OxidNova\Kernel\Auth\ClientRegistry;
+use OxidNova\Kernel\Delivery\DeliveryQueue;
+use OxidNova\Kernel\Delivery\Subscriptions;
 use OxidNova\Kernel\Problem\ApiProblem;
 use OxidNova\KernelContracts\EventRecorder;
 
@@ -28,6 +30,8 @@ final readonly class PluginLifecycle
         private UninstallGuard $guard,
         private ClientRegistry $clients,
         private EventRecorder $events,
+        private Subscriptions $subscriptions,
+        private DeliveryQueue $queue,
     ) {
     }
 
@@ -39,6 +43,7 @@ final readonly class PluginLifecycle
     public function install(Plugin $plugin, string $changedBy): void
     {
         $this->plugins->register($plugin);
+        $this->subscriptions->save($plugin);
         $this->recordChange($plugin->id, self::NONE, $plugin->state->value, $changedBy);
     }
 
@@ -53,14 +58,16 @@ final readonly class PluginLifecycle
     }
 
     /**
-     * Deletes the registration and revokes the credentials of the module: its clients and their tokens.
-     * The data of the merchant application stays.
+     * Deletes the registration with its subscriptions and its event queue, and revokes the credentials of
+     * the module: its clients and their tokens. The data of the merchant application stays.
      */
     public function uninstall(string $pluginId, string $changedBy): void
     {
         $plugin = $this->plugins->find($pluginId) ?? throw ApiProblem::notFound();
         $this->guard->check($plugin);
         $this->plugins->remove($plugin);
+        $this->subscriptions->removeOf($plugin->id);
+        $this->queue->removeOf($plugin->id);
         $this->clients->removeClientsOfPlugin($plugin->name);
         $this->recordChange($plugin->id, $plugin->state->value, self::UNINSTALLED, $changedBy);
     }
@@ -77,6 +84,8 @@ final readonly class PluginLifecycle
             throw ApiProblem::conflict($refusal->getMessage());
         }
         $changed = $this->plugins->changeState($plugin, $state);
+        // Events of a subscription that says "discard" do not wait for a plugin that is disabled.
+        $this->queue->discardOf($plugin->id);
         $this->recordChange($plugin->id, $plugin->state->value, $state->value, $changedBy);
 
         return $changed;

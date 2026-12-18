@@ -9,21 +9,26 @@ use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OxidNova\Kernel\Database\Row;
 use OxidNova\Kernel\Database\UtcTime;
 use OxidNova\Kernel\Problem\ApiProblem;
+use OxidNova\Kernel\Secret\SecretBox;
 
 /**
  * The plugin registry of the kernel.
  */
 final readonly class PluginRegistry
 {
-    private const string SELECT = 'SELECT id, name, version, state, base_url, manifest, revision FROM kernel_plugins';
+    private const string SELECT = 'SELECT id, name, version, state, base_url, manifest, revision, events_endpoint'
+        . ' FROM kernel_plugins';
 
     private const string CHANGED = 'The plugin changed after the request read it. Read the plugin again.';
 
-    public function __construct(private Connection $connection)
+    public function __construct(private Connection $connection, private SecretBox $box)
     {
     }
 
     /**
+     * Saves the plugin with a new signing key. The key is saved in encrypted form; the operator gets one
+     * with renewSigningKey().
+     *
      * @throws ApiProblem when a plugin with the name exists
      */
     public function register(Plugin $plugin): void
@@ -37,6 +42,8 @@ final readonly class PluginRegistry
                 'base_url' => $plugin->baseUrl,
                 'manifest' => json_encode($plugin->manifest, JSON_THROW_ON_ERROR),
                 'revision' => $plugin->revision,
+                'events_endpoint' => $plugin->eventsEndpoint,
+                'signing_key' => $this->box->seal(self::newSigningKey()),
                 'created_at' => UtcTime::toDatabase(UtcTime::now()),
             ]);
         } catch (UniqueConstraintViolationException) {
@@ -106,6 +113,28 @@ final readonly class PluginRegistry
         }
     }
 
+    /**
+     * Replaces the signing key of the plugin. The key before it is not valid any more.
+     *
+     * @return string|null the new key; null when no plugin has the name
+     */
+    public function renewSigningKey(string $pluginName): ?string
+    {
+        $key = self::newSigningKey();
+        $sealed = ['signing_key' => $this->box->seal($key)];
+        $rows = $this->connection->update('kernel_plugins', $sealed, ['name' => $pluginName]);
+
+        return $rows === 1 ? $key : null;
+    }
+
+    /**
+     * @return string 32 random bytes as hexadecimal text; the text is the key of the HMAC
+     */
+    private static function newSigningKey(): string
+    {
+        return bin2hex(random_bytes(32));
+    }
+
     private static function plugin(Row $row): Plugin
     {
         $manifest = json_decode($row->string('manifest'), true, 64, JSON_THROW_ON_ERROR);
@@ -118,6 +147,7 @@ final readonly class PluginRegistry
             $row->string('base_url'),
             is_array($manifest) ? $manifest : [],
             $row->integer('revision'),
+            $row->stringOrNull('events_endpoint'),
         );
     }
 }

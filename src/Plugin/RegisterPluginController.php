@@ -25,6 +25,7 @@ final readonly class RegisterPluginController
     public function __construct(
         private MerchantApi $api,
         private PluginLifecycle $lifecycle,
+        private RegistrationRules $rules,
         private IdempotencyKeys $keys,
     ) {
     }
@@ -62,7 +63,7 @@ final readonly class RegisterPluginController
         if ($errors !== [] || !is_array($data)) {
             throw ApiProblem::invalid($errors);
         }
-        $refusals = RegistrationRules::refusals($data);
+        $refusals = $this->rules->refusals($data);
         if ($refusals !== []) {
             throw ApiProblem::invalid($refusals);
         }
