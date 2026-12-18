@@ -113,10 +113,11 @@ final class DeliveryRetryTest extends TestCase
     }
 
     /**
-     * A signing key that the secret key of the installation cannot read is the fault of one plugin: its
-     * event is not sent and counts as not accepted. The other plugins get their events.
+     * A signing key that the secret key of the installation cannot read is a fault of the installation,
+     * for example a worker with another PLATFORM_SECRET_KEY. The event is not sent and loses no attempt:
+     * it waits until the fault is repaired. The other plugins get their events.
      */
-    public function testSigningKeyThatCannotBeReadDoesNotBlockAnotherPlugin(): void
+    public function testSigningKeyThatCannotBeReadCostsNoAttemptAndDoesNotBlockAnotherPlugin(): void
     {
         $damaged = $this->operator->subscriber('acme/damaged', $this->receiver, '/refuse');
         $healthy = $this->operator->subscriber('acme/healthy', $this->receiver);
@@ -134,7 +135,9 @@ final class DeliveryRetryTest extends TestCase
         self::assertSame(['/events'], array_values(array_unique(array_column($this->receiver->requests(), 'path'))));
         self::assertSame([], Workbench::deliveries("plugin_id = '" . $healthy . "' AND state <> 'delivered'"));
         $ofTheDamaged = Workbench::deliveries("plugin_id = '" . $damaged . "'");
-        self::assertSame([1, 0, 0, 0], array_map(intval(...), array_column($ofTheDamaged, 'attempts')));
+        self::assertSame(['waiting'], array_values(array_unique(array_column($ofTheDamaged, 'state'))));
+        $attempts = array_map(intval(...), array_column($ofTheDamaged, 'attempts'));
+        self::assertSame([0], array_values(array_unique($attempts)));
     }
 
     /**
@@ -202,6 +205,26 @@ final class DeliveryRetryTest extends TestCase
         self::assertStringContainsString('No event is dead.', $this->api->console(['command' => 'events:dead']));
     }
 
+    /**
+     * The maximum age of a waiting event counts from the moment when the operator sends it again.
+     */
+    public function testDeadEventThatIsSentAgainAfterMoreThanSevenDaysIsNotRemoved(): void
+    {
+        $bench = $this->benchWithTwoEventsFor('/refuse');
+        $dispatcher = $bench->dispatcher();
+        for ($attempt = 0; $attempt < 9; $attempt++) {
+            $bench->deliverAll($dispatcher);
+            Workbench::letTheDelaysPass();
+        }
+        $dead = Workbench::deliveries("state = 'dead'")[0];
+        TestDatabase::execute("UPDATE kernel_deliveries SET created_at = '2000-01-01 00:00:00'");
+
+        $this->api->console(['command' => 'events:retry', 'delivery' => (string) $dead['id']]);
+        $bench->cleanup()->run();
+
+        self::assertSame(['waiting'], array_column(Workbench::deliveries('id = ' . (int) $dead['id']), 'state'));
+    }
+
     public function testOperatorCannotSendAnEventAgainThatIsNotDead(): void
     {
         $this->benchWithTwoEventsFor('/events');
@@ -226,7 +249,7 @@ final class DeliveryRetryTest extends TestCase
             $broken->tick();
             self::fail('The error must reach the process boundary of the worker.');
         } catch (Error) {
-            $broken->abandon();
+            // The process boundary of the worker logs the error and goes on.
         }
         $bench->deliverAll($bench->dispatcher());
         $whileTheLeaseHolds = $this->receiver->requests();

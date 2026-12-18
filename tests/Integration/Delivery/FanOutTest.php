@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Tests\Integration\Delivery;
 
+use Closure;
+use OxidNova\Kernel\Event\Bus;
 use OxidNova\Kernel\Event\MessengerBus;
 use OxidNova\Kernel\Tests\Fixtures\Module\QueryCounter;
 use OxidNova\Kernel\Tests\Support\Api;
@@ -16,6 +18,7 @@ use OxidNova\Kernel\Tests\Support\Transports;
 use OxidNova\Kernel\Tests\Support\Workbench;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\NullLogger;
 use RuntimeException;
 
 /**
@@ -139,6 +142,64 @@ final class FanOutTest extends TestCase
     }
 
     /**
+     * Each plugin gets its events in the order of the bus. Two workers that read the bus at the same time
+     * can write their delivery rows in another order. So one worker reads the bus at a time: the worker
+     * that does not get the database lock reads nothing, and reads in a later step.
+     */
+    #[DataProvider('transports')]
+    public function testOnlyOneWorkerReadsTheBusAtATime(string $transport): void
+    {
+        Transports::select($transport);
+        $api = Api::boot();
+        $operator = Operator::of($api);
+        $operator->enable($operator->subscriber('acme/first', $this->receiver));
+        Transports::bringTheEventsToTheBus($api);
+        $other = Workbench::open();
+        $bench = Workbench::open();
+
+        // The bus of the other worker is at work: in that moment this worker tries to read.
+        $busAtWork = new class ($bench) implements Bus {
+            public int $readByTheSecondWorker = -1;
+
+            public function __construct(private readonly Workbench $secondWorker)
+            {
+            }
+
+            public function consume(Closure $handler): int
+            {
+                $this->readByTheSecondWorker = $this->secondWorker->fanOut();
+
+                return 0;
+            }
+        };
+        $other->fanOutOf($busAtWork)->run();
+
+        self::assertSame(0, $busAtWork->readByTheSecondWorker);
+        self::assertSame([], Workbench::deliveries());
+        self::assertSame(2, $bench->fanOut(), 'The lock is free again.');
+    }
+
+    /**
+     * A row of the Messenger table that is no event (the kernel writes none) must not stop the events
+     * behind it. It is logged and counts as processed.
+     */
+    public function testRowThatIsNoEventDoesNotStopTheBus(): void
+    {
+        $api = Api::boot();
+        TestDatabase::execute(
+            "INSERT INTO kernel_messages (body, headers, queue_name, created_at, available_at)"
+            . " VALUES ('{}', '{}', 'events', '2000-01-01 00:00:00', '2000-01-01 00:00:00')",
+        );
+        $operator = Operator::of($api);
+        $operator->enable($operator->subscriber('acme/first', $this->receiver));
+
+        Workbench::open()->fanOutAll();
+
+        self::assertCount(2, Workbench::deliveries(), 'The registration and the enable.');
+        self::assertSame([], TestDatabase::rows('SELECT id FROM kernel_messages WHERE delivered_at IS NULL'));
+    }
+
+    /**
      * Performance: a processed row stays for the retention time, so the worker must read the next events
      * through the index of the unprocessed rows, in the order of that index. With 100,000 processed rows,
      * the plan of the engine for the statement of the worker names the index and has no sort step.
@@ -153,7 +214,9 @@ final class FanOutTest extends TestCase
         $connection = QueryCounter::connection(TestDatabase::url());
         QueryCounter::take();
 
-        $read = (new MessengerBus($connection, TestDatabase::url()))->consume(static function (): void {
+        $bus = new MessengerBus($connection, TestDatabase::url(), new NullLogger());
+
+        $read = $bus->consume(static function (): void {
         });
 
         $selects = array_filter(QueryCounter::take(), static fn (string $sql): bool => str_starts_with($sql, 'SELECT'));

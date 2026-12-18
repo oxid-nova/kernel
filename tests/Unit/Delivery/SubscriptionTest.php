@@ -46,6 +46,16 @@ final class SubscriptionTest extends TestCase
         self::assertSame([['order.created', 1, 'discard']], array_map(self::values(...), $subscriptions));
     }
 
+    /**
+     * The manifest schema permits a version with a zero in front. Both names are one event.
+     */
+    public function testTwoFormsOfOneVersionAreOneSubscription(): void
+    {
+        $subscriptions = Subscription::ofManifest(['events' => ['order.created@1', 'order.created@01']]);
+
+        self::assertSame([['order.created', 1, 'keep']], array_map(self::values(...), $subscriptions));
+    }
+
     public function testManifestWithoutEventsHasNoSubscription(): void
     {
         self::assertSame([], Subscription::ofManifest(['api' => 'v1']));

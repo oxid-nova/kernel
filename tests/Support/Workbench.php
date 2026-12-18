@@ -10,6 +10,7 @@ use OxidNova\Kernel\Delivery\Cleanup;
 use OxidNova\Kernel\Delivery\DeliveryClientFactory;
 use OxidNova\Kernel\Delivery\DeliveryQueue;
 use OxidNova\Kernel\Delivery\Dispatcher;
+use OxidNova\Kernel\Delivery\FanOut;
 use OxidNova\Kernel\Delivery\NextEvents;
 use OxidNova\Kernel\Event\BrokerBus;
 use OxidNova\Kernel\Event\BrokerFactory;
@@ -51,7 +52,7 @@ final readonly class Workbench
     {
         $dsn = $_ENV[Environment::TRANSPORT] ?? null;
         $dsn = is_string($dsn) ? $dsn : throw new RuntimeException('The tests have no transport.');
-        $table = new MessengerBus($this->connection, TestDatabase::url());
+        $table = new MessengerBus($this->connection, TestDatabase::url(), new NullLogger());
         $factory = new BrokerFactory(new EventSerializer());
         $broker = new BrokerBus($this->connection, $table, $factory, $dsn, new NullLogger());
 
@@ -65,16 +66,20 @@ final readonly class Workbench
      */
     public function fanOut(): int
     {
-        return $this->bus()->consume($this->queue()->add(...));
+        return $this->fanOutOf($this->bus())->run();
     }
 
     public function fanOutAll(): void
     {
-        $bus = $this->bus();
-        $add = $this->queue()->add(...);
-        while ($bus->consume($add) > 0) {
+        $fanOut = $this->fanOutOf($this->bus());
+        while ($fanOut->run() > 0) {
             continue;
         }
+    }
+
+    public function fanOutOf(Bus $bus): FanOut
+    {
+        return new FanOut($bus, $this->queue(), $this->connection, TestDatabase::url());
     }
 
     public function queue(): DeliveryQueue
@@ -84,7 +89,7 @@ final readonly class Workbench
 
     public function dispatcher(?HttpClientInterface $client = null): Dispatcher
     {
-        $client ??= (new DeliveryClientFactory())->create(null, null, null);
+        $client ??= (new DeliveryClientFactory())->create(null, null, null, true);
 
         $claims = new Claims($this->connection, new NextEvents($this->connection));
 

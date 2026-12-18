@@ -92,6 +92,27 @@ final class EventDeliveryTest extends TestCase
         self::assertSame(['installed', ...array_merge(...array_fill(0, 10, ['enabled', 'disabled']))], $states);
     }
 
+    /**
+     * A broker that does not answer stops the reading of the bus, and nothing more: the events that
+     * wait in the delivery table are sent.
+     */
+    public function testBrokerThatDoesNotAnswerDoesNotStopTheDeliveryOfWaitingEvents(): void
+    {
+        $api = Api::boot();
+        $operator = Operator::of($api);
+        $operator->enable($operator->subscriber('acme/erp', $this->receiver));
+        Workbench::open()->fanOutAll();
+        Transports::select('amqp://nova:nova@127.0.0.1:1/%2f');
+        $worker = $api->worker('events:deliver');
+
+        $delivered = ConsoleProcess::until(static fn (): bool => Workbench::deliveries("state <> 'delivered'") === []);
+
+        $exitCode = $worker->stop();
+        self::assertTrue($delivered, $worker->output());
+        self::assertSame(0, $exitCode, $worker->output());
+        self::assertCount(2, $this->receiver->requests());
+    }
+
     public function testRequestIsSignedWithTheSigningKeyOfThePlugin(): void
     {
         $api = Api::boot();
