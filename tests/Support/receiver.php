@@ -12,14 +12,13 @@
 declare(strict_types=1);
 
 $log = (string) getenv('RECEIVER_LOG');
-$path = (string) parse_url((string) $_SERVER['REQUEST_URI'], PHP_URL_PATH);
+$uri = $_SERVER['REQUEST_URI'] ?? null;
+$path = (string) parse_url(is_string($uri) ? $uri : '/', PHP_URL_PATH);
 $body = (string) file_get_contents('php://input');
-$signature = (string) ($_SERVER['HTTP_X_PLATFORM_SIGNATURE'] ?? '');
-$earlier = count(array_filter(
-    is_file($log) ? (array) file($log) : [],
-    static fn (string $line): bool => str_contains($line, json_encode($path) . ','),
-));
-$entry = ['path' => $path, 'signature' => $signature, 'body' => $body, 'at' => microtime(true)];
+$header = $_SERVER['HTTP_X_PLATFORM_SIGNATURE'] ?? null;
+$signature = is_string($header) ? $header : '';
+$earlier = substr_count(is_file($log) ? (string) file_get_contents($log) : '', json_encode($path) . ',');
+$entry = ['path' => $path, 'signature' => $signature, 'body' => $body];
 file_put_contents($log, json_encode($entry) . "\n", FILE_APPEND | LOCK_EX);
 
 $key = (string) @file_get_contents((string) getenv('RECEIVER_KEY_FILE'));

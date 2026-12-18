@@ -15,8 +15,7 @@ use OxidNova\Kernel\Event\BrokerBus;
 use OxidNova\Kernel\Event\BrokerFactory;
 use OxidNova\Kernel\Event\Bus;
 use OxidNova\Kernel\Event\EventSerializer;
-use OxidNova\Kernel\Event\MessengerTable;
-use OxidNova\Kernel\Event\QueueGauge;
+use OxidNova\Kernel\Event\MessengerBus;
 use OxidNova\Kernel\Event\Transport;
 use OxidNova\Kernel\Secret\SecretBox;
 use Psr\Log\NullLogger;
@@ -50,10 +49,11 @@ final readonly class Workbench
      */
     public function bus(): Bus
     {
-        $dsn = (string) ($_ENV[Environment::TRANSPORT] ?? '');
-        $url = TestDatabase::url();
-        $table = new MessengerTable($this->connection, new EventSerializer(), new QueueGauge($this->connection, $url), $url);
-        $broker = new BrokerBus($this->connection, new BrokerFactory(new EventSerializer()), $dsn, new NullLogger());
+        $dsn = $_ENV[Environment::TRANSPORT] ?? null;
+        $dsn = is_string($dsn) ? $dsn : throw new RuntimeException('The tests have no transport.');
+        $table = new MessengerBus($this->connection, TestDatabase::url());
+        $factory = new BrokerFactory(new EventSerializer());
+        $broker = new BrokerBus($this->connection, $table, $factory, $dsn, new NullLogger());
 
         return Transport::ofDsn($dsn)->bus($table, $broker);
     }
@@ -112,7 +112,8 @@ final readonly class Workbench
      */
     public static function letTheDelaysPass(): void
     {
-        TestDatabase::execute("UPDATE kernel_deliveries SET available_at = '2000-01-01 00:00:00', claimed_until = NULL");
+        $past = "'2000-01-01 00:00:00'";
+        TestDatabase::execute('UPDATE kernel_deliveries SET available_at = ' . $past . ', claimed_until = NULL');
     }
 
     /**
@@ -122,6 +123,8 @@ final readonly class Workbench
     {
         $columns = 'id, plugin_id, event_id, body, state, attempts, on_disabled, claimed_until';
 
-        return TestDatabase::rows('SELECT ' . $columns . ' FROM kernel_deliveries WHERE ' . $condition . ' ORDER BY id');
+        $sql = 'SELECT ' . $columns . ' FROM kernel_deliveries WHERE ' . $condition . ' ORDER BY id';
+
+        return TestDatabase::rows($sql);
     }
 }

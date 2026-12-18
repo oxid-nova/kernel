@@ -7,6 +7,7 @@ namespace OxidNova\Kernel\Event;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Query\ForUpdate\ConflictResolutionMode;
+use OxidNova\Kernel\Database\Engine;
 use OxidNova\Kernel\Database\Row;
 use OxidNova\Kernel\Database\UtcTime;
 
@@ -18,7 +19,7 @@ final readonly class OutboxTable implements Queue
 {
     public const string TABLE = 'kernel_outbox';
 
-    public function __construct(private Connection $connection, private QueueGauge $gauge)
+    public function __construct(private Connection $connection, private QueueGauge $gauge, private string $dsn)
     {
     }
 
@@ -47,7 +48,7 @@ final readonly class OutboxTable implements Queue
             ->select('id', 'body')
             ->from(self::TABLE)
             ->where('sent_at IS NULL')
-            ->orderBy('id')
+            ->orderBy(Engine::fromDsn($this->dsn)->orderOfUnset('sent_at', 'created_at, id'))
             ->setMaxResults($limit)
             ->forUpdate(ConflictResolutionMode::SKIP_LOCKED);
         $events = [];

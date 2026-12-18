@@ -70,8 +70,12 @@ final readonly class Operator
      *
      * @return string the ID of the new plugin, which is installed
      */
-    public function subscriber(string $name, Receiver $receiver, string $path = '/events', string $onDisabled = 'keep'): string
-    {
+    public function subscriber(
+        string $name,
+        Receiver $receiver,
+        string $path = '/events',
+        string $onDisabled = 'keep',
+    ): string {
         return $this->register([
             'name' => $name,
             'base_url' => $receiver->url,

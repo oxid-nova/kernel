@@ -12,7 +12,9 @@ Tier 1 of the commerce platform: API gateway, authentication, plugin registry, h
 | `src/Api` | The operations of the contract in compiled form, idempotency keys, the 501 controller. |
 | `src/Auth` | Client registry, token endpoint, the authenticator, the command `client:create`. |
 | `src/Plugin`, `src/Audit` | The plugin registry with its state machine and lifecycle (enable, disable, uninstall), and the audit log. |
-| `src/Event` | The event bus: the envelope of an event, the outbox (`EventRecorder`), the two transports, the queue metrics and the relay worker `outbox:relay`. |
+| `src/Event` | The event bus: the envelope of an event, the outbox (`EventRecorder`), the two transports, the queue metrics, the relay worker `outbox:relay` and the two readers of the bus (`Bus`). |
+| `src/Delivery` | The delivery of the events to the merchant applications: subscriptions, the delivery queue, the worker `events:deliver`, retries, dead events, cleanup and the delivery metrics. |
+| `src/Secret` | The encryption of a secret in the database with `PLATFORM_SECRET_KEY`. |
 | `src/Configuration` | The variables that the container start checks. |
 | `src/Schema` | The migrations of the tables that the kernel owns. One table for each migration. |
 | `src/Health`, `src/Problem` | `GET /v1/health` and the RFC 9457 error responses. |
@@ -40,14 +42,76 @@ the audit entry.
 
 `MESSENGER_TRANSPORT_DSN` selects the transport, with no code change:
 
-| DSN | Where the event waits | Worker |
-| --- | --------------------- | ------ |
-| `doctrine://default` (default) | `kernel_messages`, the table of the Doctrine transport of Symfony Messenger | none yet |
-| `amqp://…`, `amqps://…` | `kernel_outbox`, then RabbitMQ | `vendor/bin/kernel outbox:relay`, one container or more |
+| DSN | Where the event waits | Workers |
+| --- | --------------------- | ------- |
+| `doctrine://default` (default) | `kernel_messages`, the table of the Doctrine transport of Symfony Messenger | `events:deliver` |
+| `amqp://…`, `amqps://…` | `kernel_outbox`, then RabbitMQ | `outbox:relay` and `events:deliver` |
 
-No worker consumes the events yet: delivery to merchant applications is a later version. `GET /v1/health`
-shows `queue.lag_seconds` (the age of the oldest event that did not leave the database) and
+`GET /v1/health` shows `queue.lag_seconds` (the age of the oldest event that did not leave the database) and
 `queue.rate_per_minute` (the events of the last 60 seconds).
+
+## Delivery to the merchant application
+
+The platform sends each event to each enabled plugin that subscribes to it: a signed HTTP POST, the webhook
+`eventDelivery` of the OpenAPI file. The transport makes no difference for the merchant application.
+
+**Registration.** `POST /v1/plugins` takes the path for the events in `events_endpoint`, next to `base_url`.
+The events are the `events` list of the manifest. The registration is refused with 422 when
+
+- the manifest names an event that the contract does not have (`schemas/events` of `platform-contracts`),
+- the manifest names events and the request has no `events_endpoint`,
+- `base_url` does not start with `https://` (`http://` is permitted only with `PLATFORM_DEV_API_WITHOUT_MTLS=1`).
+
+**Signing key.** The kernel makes a signing key for each registered plugin and saves it encrypted
+(`sodium_crypto_secretbox` with `PLATFORM_SECRET_KEY`). No API response shows it. The operator reads it with
+
+```sh
+vendor/bin/kernel plugin:signing-key <plugin name>
+```
+
+The command always makes a new key, shows it one time and makes the old key invalid at once. The merchant
+application checks each request: the header `X-Platform-Signature` is `sha256=` and the HMAC-SHA256 of the
+request body in hexadecimal form; the key of the HMAC is the shown text.
+
+**`PLATFORM_SECRET_KEY`** is required: 64 hexadecimal characters in lower case (`openssl rand -hex 32`). It is
+a secret. All nodes and workers of an installation have the same value. Without the value of the moment
+when a key was sealed, that signing key cannot be read: make a new one with `plugin:signing-key`.
+
+**Worker.** `vendor/bin/kernel events:deliver` runs until it gets SIGTERM or SIGINT. One container or more.
+It does three things:
+
+1. It reads the bus (`kernel_messages`, or the RabbitMQ queue) and writes one row into `kernel_deliveries` for
+   each plugin that gets the event. With RabbitMQ it also reads `kernel_messages`: the events from before a
+   change of the transport are not lost.
+2. It sends the rows. Each plugin gets one event at a time, in the order of the bus. A plugin that does not
+   answer does not delay another plugin. The request uses the platform certificate as client certificate
+   (`PLATFORM_TLS_CERTIFICATE`, `PLATFORM_TLS_KEY`) and accepts a server certificate of the authority
+   `PLATFORM_TLS_CLIENT_CA`.
+3. Each minute it removes the rows that nothing needs.
+
+| Rule | Value (provisional, owner decision 2026-12-18) |
+| ---- | ----- |
+| Accepted | a response with a status from 200 to 299 in 5 seconds |
+| Retries | 8: after 10 s, 30 s, 1 min, 5 min, 10 min, 20 min, 30 min and 1 h; then the event is dead |
+| A waiting event of a plugin that is not enabled | removed after 7 days |
+| A processed row (`kernel_messages`, `kernel_outbox`, `kernel_deliveries`) | removed after 24 hours |
+
+Delivery is at-least-once. The merchant application ignores an event ID that it processed before.
+
+**Plugin states** (architecture document, section 9.6.2). `installed`: no event is kept. `disabled`: the
+events of a subscription with `on_disabled: keep` (the default) wait and are sent after the next enable, in
+order; those with `discard` are not kept, and the waiting ones are removed. `uninstalled`: the subscriptions
+and the waiting events are removed. `GET /v1/plugins/{id}` shows the number of waiting events as `queued_events`.
+
+**Dead events.** A dead event does not block the later events of its plugin. Nothing removes it.
+
+```sh
+vendor/bin/kernel events:dead                  # the list: delivery, plugin, event ID, attempts, last attempt
+vendor/bin/kernel events:retry <delivery>      # sends it again, as the next event of its plugin
+```
+
+`GET /v1/health` shows `delivery.lag_seconds` (the age of the oldest event that an enabled plugin waits for)
+and `delivery.dead_events`.
 
 ## Migrations
 

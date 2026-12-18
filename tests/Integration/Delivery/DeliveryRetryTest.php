@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Integration\Delivery;
 
 use Error;
+use OxidNova\Kernel\Secret\SecretBox;
 use OxidNova\Kernel\Tests\Support\Api;
 use OxidNova\Kernel\Tests\Support\Environment;
 use OxidNova\Kernel\Tests\Support\Operator;
@@ -39,6 +40,8 @@ final class DeliveryRetryTest extends TestCase
     {
         $this->receiver->stop();
         Environment::restore();
+        // PHPUnit keeps each test object until the end of the run: the kernel of a test must not stay with it.
+        unset($this->api, $this->operator);
     }
 
     public function testEventIsSentAgainUntilTheMerchantApplicationAcceptsIt(): void
@@ -107,6 +110,31 @@ final class DeliveryRetryTest extends TestCase
         self::assertCount(4, $requests);
         self::assertSame([], Workbench::deliveries("plugin_id = '" . $accepted . "' AND state <> 'delivered'"));
         self::assertCount(4, Workbench::deliveries("plugin_id = '" . $refused . "' AND state = 'waiting'"));
+    }
+
+    /**
+     * A signing key that the secret key of the installation cannot read is the fault of one plugin: its
+     * event is not sent and counts as not accepted. The other plugins get their events.
+     */
+    public function testSigningKeyThatCannotBeReadDoesNotBlockAnotherPlugin(): void
+    {
+        $damaged = $this->operator->subscriber('acme/damaged', $this->receiver, '/refuse');
+        $healthy = $this->operator->subscriber('acme/healthy', $this->receiver);
+        $this->operator->enable($damaged);
+        $this->operator->enable($healthy);
+        $sealedWithAnotherKey = (new SecretBox(bin2hex(random_bytes(32))))->seal('a signing key');
+        TestDatabase::execute(
+            "UPDATE kernel_plugins SET signing_key = '" . $sealedWithAnotherKey . "' WHERE id = '" . $damaged . "'",
+        );
+        $bench = Workbench::open();
+        $bench->fanOutAll();
+
+        $bench->deliverAll($bench->dispatcher());
+
+        self::assertSame(['/events'], array_values(array_unique(array_column($this->receiver->requests(), 'path'))));
+        self::assertSame([], Workbench::deliveries("plugin_id = '" . $healthy . "' AND state <> 'delivered'"));
+        $ofTheDamaged = Workbench::deliveries("plugin_id = '" . $damaged . "'");
+        self::assertSame([1, 0, 0, 0], array_map(intval(...), array_column($ofTheDamaged, 'attempts')));
     }
 
     /**

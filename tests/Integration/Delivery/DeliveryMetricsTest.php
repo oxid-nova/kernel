@@ -136,7 +136,8 @@ final class DeliveryMetricsTest extends TestCase
         $connection = TestDatabase::connect();
         for ($batch = 0; $batch < $count / 1000; $batch++) {
             $connection->executeStatement(
-                'INSERT INTO kernel_deliveries (plugin_id, event_id, body, on_disabled, state, created_at, available_at)'
+                'INSERT INTO kernel_deliveries'
+                . ' (plugin_id, event_id, body, on_disabled, state, created_at, available_at)'
                 . ' VALUES ' . implode(', ', array_fill(0, 1000, $row)),
             );
         }

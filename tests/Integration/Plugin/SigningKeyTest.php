@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Integration\Plugin;
 
 use OxidNova\Kernel\Tests\Support\Api;
+use OxidNova\Kernel\Tests\Support\Contract;
 use OxidNova\Kernel\Tests\Support\Operator;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
 use OxidNova\Kernel\Tests\Support\Workbench;
@@ -59,7 +60,8 @@ final class SigningKeyTest extends TestCase
         $operator = Operator::of(Api::boot());
 
         $registered = $operator->tryToRegister();
-        $id = (string) json_decode((string) $registered->getContent(), true)['id'];
+        $id = Contract::body($registered)['id'];
+        self::assertIsString($id);
         $read = $operator->read($id);
 
         $key = Workbench::secretBox()->open(self::storedKey());

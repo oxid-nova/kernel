@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Tests\Support;
 
+use OxidNova\Kernel\Database\Row;
 use RuntimeException;
 
 /**
@@ -15,8 +16,11 @@ final class Receiver
     /**
      * @param resource $process
      */
-    private function __construct(private readonly mixed $process, public readonly string $url, private readonly string $log)
-    {
+    private function __construct(
+        private readonly mixed $process,
+        public readonly string $url,
+        private readonly string $log,
+    ) {
     }
 
     public static function start(): self
@@ -25,7 +29,7 @@ final class Receiver
         $log = sys_get_temp_dir() . '/oxid-nova-receiver-' . bin2hex(random_bytes(6)) . '.log';
         $command = [PHP_BINARY, '-S', '127.0.0.1:' . $port, __DIR__ . '/receiver.php'];
         $streams = [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']];
-        $environment = ['RECEIVER_LOG' => $log, 'RECEIVER_KEY_FILE' => $log . '.key', 'PATH' => (string) getenv('PATH')];
+        $environment = ['RECEIVER_LOG' => $log, 'RECEIVER_KEY_FILE' => $log . '.key'];
         $process = proc_open($command, $streams, $pipes, null, $environment);
         if (!is_resource($process)) {
             throw new RuntimeException('The receiver did not start.');
@@ -39,7 +43,7 @@ final class Receiver
     }
 
     /**
-     * @return list<array{path: string, signature: string, body: string, at: float}> the requests, oldest first
+     * @return list<array{path: string, signature: string, body: string}> the requests, oldest first
      */
     public function requests(): array
     {
@@ -49,11 +53,11 @@ final class Receiver
             if (!is_array($request)) {
                 throw new RuntimeException('The receiver log is damaged.');
             }
+            $fields = new Row(array_filter($request, is_string(...), ARRAY_FILTER_USE_KEY));
             $requests[] = [
-                'path' => (string) $request['path'],
-                'signature' => (string) $request['signature'],
-                'body' => (string) $request['body'],
-                'at' => (float) $request['at'],
+                'path' => $fields->string('path'),
+                'signature' => $fields->string('signature'),
+                'body' => $fields->string('body'),
             ];
         }
 

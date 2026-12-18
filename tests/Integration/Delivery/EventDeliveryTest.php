@@ -53,7 +53,8 @@ final class EventDeliveryTest extends TestCase
 
         $arrived = ConsoleProcess::until(fn (): bool => $this->requestsAbout($other) !== []);
         $allDelivered = ConsoleProcess::until(
-            static fn (): bool => Workbench::deliveries("state <> 'delivered'") === [] && Workbench::deliveries() !== [],
+            static fn (): bool => Workbench::deliveries() !== []
+                && Workbench::deliveries("state <> 'delivered'") === [],
         );
         $output = self::stop($workers);
         self::assertTrue($arrived && $allDelivered, $output);
@@ -106,7 +107,7 @@ final class EventDeliveryTest extends TestCase
         self::assertCount(2, $requests);
         foreach ($requests as $request) {
             self::assertSame('sha256=' . hash_hmac('sha256', $request['body'], $key), $request['signature']);
-            self::assertSame(Signature::of($request['body'], $key), $request['signature']);
+            self::assertSame(Signature::sign($request['body'], $key), $request['signature']);
         }
     }
 
@@ -140,8 +141,8 @@ final class EventDeliveryTest extends TestCase
     }
 
     /**
-     * @return list<array{path: string, signature: string, body: string, at: float}> the requests with a
-     *                                                             state change of the plugin
+     * @return list<array{path: string, signature: string, body: string}> the requests with a state change
+     *                                                                  of the plugin
      */
     private function requestsAbout(string $pluginId): array
     {

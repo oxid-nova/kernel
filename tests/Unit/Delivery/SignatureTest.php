@@ -18,7 +18,7 @@ final class SignatureTest extends TestCase
      */
     public function testSignatureIsTheHmacOfTheBodyAsTheContractWritesIt(): void
     {
-        $signature = Signature::of('Hi There', str_repeat("\x0b", 20));
+        $signature = Signature::sign('Hi There', str_repeat("\x0b", 20));
 
         self::assertSame('sha256=b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7', $signature);
         self::assertMatchesRegularExpression('/^sha256=[0-9a-f]{64}$/', $signature);
@@ -26,9 +26,9 @@ final class SignatureTest extends TestCase
 
     public function testAnotherBodyOrAnotherKeyGivesAnotherSignature(): void
     {
-        $signature = Signature::of('{"id":"1"}', 'key');
+        $signature = Signature::sign('{"id":"1"}', 'key');
 
-        self::assertNotSame($signature, Signature::of('{"id":"2"}', 'key'));
-        self::assertNotSame($signature, Signature::of('{"id":"1"}', 'another key'));
+        self::assertNotSame($signature, Signature::sign('{"id":"2"}', 'key'));
+        self::assertNotSame($signature, Signature::sign('{"id":"1"}', 'another key'));
     }
 }

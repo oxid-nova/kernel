@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Tests\Integration\Delivery;
 
+use OxidNova\Kernel\Event\MessengerBus;
+use OxidNova\Kernel\Tests\Fixtures\Module\QueryCounter;
 use OxidNova\Kernel\Tests\Support\Api;
 use OxidNova\Kernel\Tests\Support\Environment;
 use OxidNova\Kernel\Tests\Support\Events;
@@ -118,23 +120,51 @@ final class FanOutTest extends TestCase
     }
 
     /**
-     * Performance: the worker reads the next events through an index. A processed row stays for the
-     * retention time, so the time of a call must not grow with the number of processed rows: with 100,000
-     * of them, a call that reads 100 events takes not more than 1.5 times the time without them, plus 2 ms.
-     * A read that sorts or reads the processed rows takes several times as long.
+     * The change from the database transport to RabbitMQ (architecture document, section 17.1): the
+     * events that were recorded before the change of the transport DSN are in the Messenger table.
+     */
+    public function testEventsFromBeforeTheChangeToRabbitMqAreNotLost(): void
+    {
+        Transports::select('doctrine://default');
+        $api = Api::boot();
+        $operator = Operator::of($api);
+        $operator->enable($operator->subscriber('acme/first', $this->receiver));
+
+        Transports::select(Events::amqpUrl());
+        $operator->plain('acme/other');
+        Transports::bringTheEventsToTheBus($api);
+        Workbench::open()->fanOutAll();
+
+        self::assertCount(3, Workbench::deliveries(), 'Two events of the database transport, one of RabbitMQ.');
+    }
+
+    /**
+     * Performance: a processed row stays for the retention time, so the worker must read the next events
+     * through the index of the unprocessed rows, in the order of that index. With 100,000 processed rows,
+     * the plan of the engine for the statement of the worker names the index and has no sort step.
+     * The plan is the proof, and not a time: the time of a call of some milliseconds changes with the
+     * background work of the database. "DeliveryLagBench" of the runtime image measures the time.
      */
     public function testConsumerReadsThroughAnIndexWhenManyProcessedRowsStay(): void
     {
         Api::boot();
-        self::messages(2_100, processed: false);
-        $withoutProcessedRows = self::medianOfACall();
         self::messages(100_000, processed: true);
         self::messages(2_100, processed: false);
+        $connection = QueryCounter::connection(TestDatabase::url());
+        QueryCounter::take();
 
-        $withProcessedRows = self::medianOfACall();
+        $read = (new MessengerBus($connection, TestDatabase::url()))->consume(static function (): void {
+        });
 
-        $times = sprintf('%.1f ms without, %.1f ms with processed rows', $withoutProcessedRows, $withProcessedRows);
-        self::assertLessThanOrEqual($withoutProcessedRows * 1.5 + 2.0, $withProcessedRows, 'Median of a call: ' . $times);
+        $selects = array_filter(QueryCounter::take(), static fn (string $sql): bool => str_starts_with($sql, 'SELECT'));
+        self::assertSame(100, $read);
+        self::assertCount(1, $selects, 'The worker reads a batch with one statement.');
+        $plan = TestDatabase::connect()->fetchAllAssociative('EXPLAIN ' . array_values($selects)[0]);
+        // MySQL also names the indexes that it does not use.
+        $used = array_map(static fn (array $step): array => array_diff_key($step, ['possible_keys' => '']), $plan);
+        $plan = (string) json_encode($used);
+        self::assertStringContainsString('kernel_messages_unprocessed', $plan);
+        self::assertDoesNotMatchRegularExpression('/filesort|Sort/', $plan);
     }
 
     /**
@@ -156,25 +186,6 @@ final class FanOutTest extends TestCase
         ));
     }
 
-    /**
-     * @return float milliseconds: the median of 21 calls that read 100 events each, without work of the handler
-     */
-    private static function medianOfACall(): float
-    {
-        $bus = Workbench::open()->bus();
-        $durations = [];
-        for ($call = 0; $call < 21; $call++) {
-            $start = hrtime(true);
-            $read = $bus->consume(static function (): void {
-            });
-            $durations[] = (hrtime(true) - $start) / 1_000_000;
-            self::assertSame(100, $read);
-        }
-        sort($durations);
-
-        return $durations[10];
-    }
-
     private static function messages(int $count, bool $processed): void
     {
         $event = '{"id":"00000000-0000-4000-8000-000000000000","type":"plugin.state_changed","version":1,'
@@ -184,8 +195,8 @@ final class FanOutTest extends TestCase
         $connection = TestDatabase::connect();
         for ($batch = 0; $batch < $count / 100; $batch++) {
             $connection->executeStatement(
-                'INSERT INTO kernel_messages (body, headers, queue_name, created_at, available_at, delivered_at) VALUES '
-                . implode(', ', array_fill(0, 100, $row)),
+                'INSERT INTO kernel_messages (body, headers, queue_name, created_at, available_at, delivered_at)'
+                . ' VALUES ' . implode(', ', array_fill(0, 100, $row)),
             );
         }
         $analyze = str_starts_with(TestDatabase::url(), 'mysql') ? 'ANALYZE TABLE' : 'ANALYZE';

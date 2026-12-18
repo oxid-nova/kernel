@@ -40,4 +40,15 @@ enum Transport: string
             self::Amqp => $outboxTable,
         };
     }
+
+    /**
+     * The place from which a worker reads the events: the Messenger table, or the queue of the broker.
+     */
+    public function bus(MessengerBus $messengerBus, BrokerBus $brokerBus): Bus
+    {
+        return match ($this) {
+            self::Doctrine => $messengerBus,
+            self::Amqp => $brokerBus,
+        };
+    }
 }

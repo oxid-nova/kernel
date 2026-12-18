@@ -10,8 +10,8 @@ use Symfony\Component\Messenger\Bridge\Amqp\Transport\Connection;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 
 /**
- * Makes the sender of the AMQP transport of Symfony Messenger from the transport DSN. The connection
- * opens at the first message.
+ * Makes the sender and the connection of the AMQP transport of Symfony Messenger from the transport DSN.
+ * The connection opens at the first message.
  */
 final readonly class BrokerFactory
 {
@@ -27,8 +27,14 @@ final readonly class BrokerFactory
 
     public function sender(#[SensitiveParameter] string $dsn): SenderInterface
     {
-        $connection = Connection::fromDsn($dsn, ['confirm_timeout' => self::CONFIRM_TIMEOUT]);
+        return new AmqpSender($this->connection($dsn), $this->serializer);
+    }
 
-        return new AmqpSender($connection, $this->serializer);
+    /**
+     * The exchange and the queue of the events, as Messenger declares them at the first use.
+     */
+    public function connection(#[SensitiveParameter] string $dsn): Connection
+    {
+        return Connection::fromDsn($dsn, ['confirm_timeout' => self::CONFIRM_TIMEOUT]);
     }
 }

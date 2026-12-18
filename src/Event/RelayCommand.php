@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Event;
 
+use OxidNova\Kernel\Worker\StopSignal;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -16,18 +17,16 @@ use Throwable;
  * on the stop signal the current batch ends, then the command ends.
  */
 #[AsCommand('outbox:relay', 'Publishes the events of the outbox table to RabbitMQ, until the process is stopped.')]
-final class RelayCommand
+final readonly class RelayCommand
 {
     /** Microseconds between two looks at an empty outbox table: the database transport rule "1 second or less". */
     private const int PAUSE = 500_000;
 
-    /** The state of this process, not data of a request: the container sent the stop signal. */
-    private bool $stopped = false;
-
     public function __construct(
-        private readonly SelectedTransport $selected,
-        private readonly OutboxRelay $relay,
-        private readonly LoggerInterface $logger,
+        private SelectedTransport $selected,
+        private OutboxRelay $relay,
+        private StopSignal $stop,
+        private LoggerInterface $logger,
     ) {
     }
 
@@ -38,24 +37,14 @@ final class RelayCommand
 
             return Command::FAILURE;
         }
-        $this->stopOnSignal();
-        while (!$this->stopped) {
+        $this->stop->listen();
+        while (!$this->stop->isReceived()) {
             if ($this->relayBatch() === 0) {
                 usleep(self::PAUSE);
             }
         }
 
         return Command::SUCCESS;
-    }
-
-    private function stopOnSignal(): void
-    {
-        $stop = function (): void {
-            $this->stopped = true;
-        };
-        pcntl_async_signals(true);
-        pcntl_signal(SIGTERM, $stop);
-        pcntl_signal(SIGINT, $stop);
     }
 
     /**

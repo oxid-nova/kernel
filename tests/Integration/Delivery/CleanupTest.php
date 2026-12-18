@@ -41,6 +41,8 @@ final class CleanupTest extends TestCase
     {
         $this->receiver->stop();
         Environment::restore();
+        // PHPUnit keeps each test object until the end of the run: the kernel of a test must not stay with it.
+        unset($this->api);
     }
 
     public function testProcessedRowsAreRemovedAfterTheRetentionTime(): void

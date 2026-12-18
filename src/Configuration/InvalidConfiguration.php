@@ -18,4 +18,16 @@ final class InvalidConfiguration extends RuntimeException
             . 'digits, ".", "_" and "-". Each event carries it as "source".',
         );
     }
+
+    /**
+     * The text names the variable and never its value.
+     */
+    public static function secretKey(): self
+    {
+        return new self(
+            'Set PLATFORM_SECRET_KEY to the secret key of this installation: 64 hexadecimal characters in lower '
+            . 'case (for example from "openssl rand -hex 32"). It encrypts the signing keys of the plugins in the '
+            . 'database. Keep it: without it the signing keys cannot be read.',
+        );
+    }
 }

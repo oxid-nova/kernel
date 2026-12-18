@@ -17,8 +17,23 @@ use OxidNova\Kernel\Configuration\RuntimeConfiguration;
 use OxidNova\Kernel\Database\ConnectionKeeper;
 use OxidNova\Kernel\Database\RequestTransaction;
 use OxidNova\Kernel\Database\ServerCheck;
+use OxidNova\Kernel\Delivery\Claims;
+use OxidNova\Kernel\Delivery\Cleanup;
+use OxidNova\Kernel\Delivery\DeadEventsCommand;
+use OxidNova\Kernel\Delivery\DeadLetters;
+use OxidNova\Kernel\Delivery\DeliverCommand;
+use OxidNova\Kernel\Delivery\DeliveryClientFactory;
+use OxidNova\Kernel\Delivery\DeliveryGauge;
+use OxidNova\Kernel\Delivery\DeliveryQueue;
+use OxidNova\Kernel\Delivery\Dispatcher;
+use OxidNova\Kernel\Delivery\NextEvents;
+use OxidNova\Kernel\Delivery\RetryEventCommand;
+use OxidNova\Kernel\Delivery\Subscriptions;
+use OxidNova\Kernel\Event\BrokerBus;
 use OxidNova\Kernel\Event\BrokerFactory;
+use OxidNova\Kernel\Event\Bus;
 use OxidNova\Kernel\Event\EventSerializer;
+use OxidNova\Kernel\Event\MessengerBus;
 use OxidNova\Kernel\Event\MessengerTable;
 use OxidNova\Kernel\Event\Outbox;
 use OxidNova\Kernel\Event\OutboxRelay;
@@ -39,13 +54,18 @@ use OxidNova\Kernel\Plugin\ListPluginsController;
 use OxidNova\Kernel\Plugin\PluginLifecycle;
 use OxidNova\Kernel\Plugin\PluginRegistry;
 use OxidNova\Kernel\Plugin\RegisterPluginController;
+use OxidNova\Kernel\Plugin\RegistrationRules;
+use OxidNova\Kernel\Plugin\SigningKeyCommand;
 use OxidNova\Kernel\Plugin\UninstallGuard;
 use OxidNova\Kernel\Plugin\UninstallPluginController;
 use OxidNova\Kernel\Problem\ProblemDetailsListener;
+use OxidNova\Kernel\Secret\SecretBox;
+use OxidNova\Kernel\Worker\StopSignal;
 use OxidNova\KernelContracts\EventRecorder;
 use OxidNova\PlatformContracts\Api\MerchantApi;
 use Symfony\Component\Messenger\Transport\Sender\SenderInterface;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 
@@ -78,13 +98,17 @@ return static function (ContainerConfigurator $container): void {
     // The variables that the container start checks. A missing instance ID is null here, so that the check
     // can name the variable.
     $services->set(RuntimeConfiguration::class)
-        ->arg('$instanceId', '%env(default::PLATFORM_INSTANCE_ID)%');
+        ->arg('$instanceId', '%env(default::PLATFORM_INSTANCE_ID)%')
+        ->arg('$secretKey', '%env(default::PLATFORM_SECRET_KEY)%');
+    // Encrypts the secrets in the database, for example the signing keys of the plugins.
+    $services->set(SecretBox::class)->arg('$key', '%env(PLATFORM_SECRET_KEY)%');
+    $services->set(StopSignal::class)->share(false);
 
     // The event bus. The transport DSN selects the place where an event waits in the database.
     $services->set(EventSerializer::class);
     $services->set(QueueGauge::class)->arg('$dsn', '%env(DATABASE_URL)%');
     $services->set(MessengerTable::class);
-    $services->set(OutboxTable::class);
+    $services->set(OutboxTable::class)->arg('$dsn', '%env(DATABASE_URL)%');
     $services->set(SelectedTransport::class)->arg('$dsn', '%env(MESSENGER_TRANSPORT_DSN)%');
     $services->set(Queue::class)->factory([service(SelectedTransport::class), 'queue']);
     $services->set(Outbox::class)->arg('$source', '%env(PLATFORM_INSTANCE_ID)%');
@@ -96,6 +120,31 @@ return static function (ContainerConfigurator $container): void {
         ->args(['%env(MESSENGER_TRANSPORT_DSN)%']);
     $services->set(OutboxRelay::class);
     $services->set(RelayCommand::class);
+    // The bus as the delivery worker reads it.
+    $services->set(MessengerBus::class)->arg('$dsn', '%env(DATABASE_URL)%');
+    $services->set(BrokerBus::class)->arg('$dsn', '%env(MESSENGER_TRANSPORT_DSN)%');
+    $services->set(Bus::class)->factory([service(SelectedTransport::class), 'bus']);
+
+    // Delivery of the events to the merchant applications. The worker presents the certificate of the runtime.
+    $services->set(Subscriptions::class);
+    $services->set(DeliveryQueue::class);
+    $services->set(NextEvents::class);
+    $services->set(Claims::class);
+    $services->set(DeliveryClientFactory::class);
+    $services->set(HttpClientInterface::class)
+        ->factory([service(DeliveryClientFactory::class), 'create'])
+        ->args([
+            '%env(default::PLATFORM_TLS_CERTIFICATE)%',
+            '%env(default::PLATFORM_TLS_KEY)%',
+            '%env(default::PLATFORM_TLS_CLIENT_CA)%',
+        ]);
+    $services->set(Dispatcher::class);
+    $services->set(Cleanup::class);
+    $services->set(DeliveryGauge::class);
+    $services->set(DeadLetters::class);
+    $services->set(DeliverCommand::class);
+    $services->set(DeadEventsCommand::class);
+    $services->set(RetryEventCommand::class);
 
     // The public contract: the reader of the OpenAPI file, and the compiled list of its operations.
     $services->set(MerchantApi::class)->factory([MerchantApi::class, 'version1']);
@@ -112,6 +161,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(CreateClientCommand::class);
 
     $services->set(PluginRegistry::class);
+    $services->set(SigningKeyCommand::class);
+    $services->set(RegistrationRules::class)
+        ->arg('$plainHttpPermitted', '%env(bool:default::PLATFORM_DEV_API_WITHOUT_MTLS)%');
     $services->set(RegisterPluginController::class)->public();
     $services->set(ListPluginsController::class)->public();
     $services->set(GetPluginController::class)->public();

@@ -6,7 +6,7 @@ namespace OxidNova\Kernel\Tests\Unit\Secret;
 
 use OxidNova\Kernel\Secret\SecretBox;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
+use OxidNova\Kernel\Secret\SecretNotReadable;
 
 /**
  * A secret in the database is readable only with the secret key of the installation.
@@ -34,7 +34,7 @@ final class SecretBoxTest extends TestCase
     {
         $sealed = (new SecretBox(self::key()))->seal('secret');
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(SecretNotReadable::class);
         $this->expectExceptionMessage('PLATFORM_SECRET_KEY');
 
         (new SecretBox(self::key()))->open($sealed);
@@ -46,14 +46,14 @@ final class SecretBoxTest extends TestCase
         $sealed = $box->seal('secret');
         $changed = substr($sealed, 0, -4) . (str_ends_with($sealed, 'AAAA') ? 'BBBB' : 'AAAA');
 
-        $this->expectException(RuntimeException::class);
+        $this->expectException(SecretNotReadable::class);
 
         $box->open($changed);
     }
 
     public function testTextThatIsNotSealedDoesNotOpen(): void
     {
-        $this->expectException(RuntimeException::class);
+        $this->expectException(SecretNotReadable::class);
 
         (new SecretBox(self::key()))->open('not sealed, and not base64 !');
     }
