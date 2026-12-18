@@ -622,12 +622,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/platform-contracts.git",
-                "reference": "0df45ca3baec15c3569451e47bf5fbe036464038"
+                "reference": "04abb13acb39bf4ed4e668c2e02d7688fa0a4c9e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/0df45ca3baec15c3569451e47bf5fbe036464038",
-                "reference": "0df45ca3baec15c3569451e47bf5fbe036464038",
+                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/04abb13acb39bf4ed4e668c2e02d7688fa0a4c9e",
+                "reference": "04abb13acb39bf4ed4e668c2e02d7688fa0a4c9e",
                 "shasum": ""
             },
             "require": {
@@ -691,7 +691,7 @@
                 "source": "https://github.com/oxid-nova/platform-contracts/tree/sprint-09-hardening",
                 "issues": "https://github.com/oxid-nova/platform-contracts/issues"
             },
-            "time": "2026-12-18T16:12:53+00:00"
+            "time": "2026-12-18T17:37:01+00:00"
         },
         {
             "name": "psr/cache",

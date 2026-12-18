@@ -83,6 +83,7 @@ final class IdempotentStateChangeTest extends TestCase
         $response = $operator->enable($second, $key);
 
         self::assertSame(422, $response->getStatusCode());
+        self::assertSame('', Contract::responseErrors('enablePlugin', $response));
         self::assertSame('installed', Contract::body($operator->read($second))['state']);
     }
 
@@ -120,7 +121,10 @@ final class IdempotentStateChangeTest extends TestCase
         $operator = Operator::of(Api::boot());
         $id = $operator->register();
 
-        self::assertSame(422, $operator->enable($id, 'short')->getStatusCode());
+        $response = $operator->enable($id, 'short');
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame('', Contract::responseErrors('enablePlugin', $response));
     }
 
     private static function key(): string

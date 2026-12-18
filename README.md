@@ -10,8 +10,9 @@ Tier 1 of the commerce platform: API gateway, authentication, plugin registry, h
 | `src/Module` | Finds the domain modules in the `composer.json` of the runtime. |
 | `config/routes.php` | The routes: each operation of the OpenAPI file, with the controller of each implemented one. |
 | `src/Api` | The operations of the contract in compiled form, idempotency keys, the 501 controller. |
-| `src/Auth` | Client registry, token endpoint, the authenticator, the command `client:create`. |
-| `src/Plugin`, `src/Audit` | The plugin registry with its state machine and lifecycle (enable, disable, uninstall), and the audit log. |
+| `src/Auth` | Client registry, token endpoint, the authenticator, and the commands of the operator for a client (`client:create`, `client:disable`, `client:certificate`, `client:revoke-tokens`). |
+| `src/Plugin`, `src/Audit` | The plugin registry with its state machine and lifecycle (enable, disable, uninstall), and the audit log with its export (`audit:export`, operation `exportAuditLog`). |
+| `src/Maintenance` | The cleanup of expired tokens, old idempotency keys and old audit entries. The delivery worker runs it. |
 | `src/Event` | The event bus: the envelope of an event, the outbox (`EventRecorder`), the two transports, the queue metrics, the relay worker `outbox:relay` and the two readers of the bus (`Bus`). |
 | `src/Delivery` | The delivery of the events to the merchant applications: subscriptions, the delivery queue, the worker `events:deliver`, retries, dead events, cleanup and the delivery metrics. |
 | `src/Secret` | The encryption of a secret in the database with `PLATFORM_SECRET_KEY`. |
@@ -117,6 +118,25 @@ vendor/bin/kernel events:retry <delivery>      # sends it again, as the next eve
 
 `GET /v1/health` shows `delivery.lag_seconds` (the age of the oldest event that an enabled plugin waits for)
 and `delivery.dead_events`.
+
+## Clients, audit log and cleanup
+
+```sh
+vendor/bin/kernel client:disable <client-id>                  # the client gets no token; its tokens are not valid
+vendor/bin/kernel client:certificate <client-id> <file.pem>   # the old certificate is not accepted after this
+vendor/bin/kernel client:revoke-tokens <client-id>            # the client stays active and gets a new token
+vendor/bin/kernel audit:export [--since=<ISO 8601 time>] > audit.ndjson
+```
+
+- Each of the three client commands writes an entry of the audit log in the transaction of the change: the
+  operation is the name of the command, the status is 0. No command enables a disabled client again.
+- `GET /v1/audit-log` (scope `audit:read`) gives the same lines in pages of at most 500 entries; the response
+  header `X-Next-Cursor` names the next page.
+- The delivery worker removes, in batches of 1,000 rows: a token 24 hours after its end, an idempotency key
+  24 hours after its request (after that time the same key is a new request), an audit entry after 400 days.
+- `enablePlugin`, `disablePlugin` and `uninstallPlugin` accept `Idempotency-Key`. A request takes its key in its
+  transaction: a second request with the key waits and then gets the first result.
+- The web server refuses a request body above 1 MiB with status 413 (`docker/Caddyfile`).
 
 ## Migrations
 

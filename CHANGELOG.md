@@ -2,6 +2,31 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.6.0 — 2026-12-18
+
+Hardening (sprint 09; `oxid-nova/platform-contracts` 1.5.0). Four migrations: three indexes and the column
+`kernel_clients.disabled_at`. A node of 0.5.0 works on the migrated database (rolling update and rollback).
+**A node of 0.5.0 does not read `disabled_at`:** it accepts a client that `client:disable` disabled. Disable a
+client only when each node has 0.6.0, and after a rollback to 0.5.0 remove the client certificate from the
+trust of the installation instead.
+
+- **Changed behaviour:** `disablePlugin` answers 409 for the only enabled handler of a hook with failure mode
+  "closed", as `uninstallPlugin` does (architecture document Draft 0.17, section 9.6.4 rule 6).
+- **Changed behaviour:** the web server refuses a request body above 1 MiB with status 413 and problem details.
+- `enablePlugin`, `disablePlugin` and `uninstallPlugin` accept the header `Idempotency-Key`. Two equal
+  requests with one key at the same time have one effect: the second one waits and gets the first result
+  (before: 422 or 500).
+- Known limit of `exportAuditLog`: the cursor is the ID of the last entry. An entry of a request that ends
+  after a later entry was exported is not in the next page. Export with a delay, or read again with `since`.
+- New operation `exportAuditLog` (`GET /v1/audit-log`, scope `audit:read`) and new command `audit:export`:
+  the audit log as NDJSON, oldest entry first.
+- New commands `client:disable`, `client:certificate` and `client:revoke-tokens`. Each one writes an audit
+  entry. A disabled client gets no token and its tokens are not valid, with the next request on each node.
+- The delivery worker removes a token 24 hours after its end, an idempotency key 24 hours after its request,
+  and an audit entry after 400 days, in batches of 1,000 rows.
+- The entry points (`bin/kernel`, `public/index.php`) build the kernel with `Kernel::ofRuntimeContext()`; a
+  context without a valid `APP_ENV` or `APP_DEBUG` stops the start.
+
 ## 0.5.0 — 2026-12-18
 
 - Delivery of the events to the merchant applications (architecture document, sections 9.6 and 17;
