@@ -11,6 +11,7 @@ use OxidNova\Kernel\Tests\Support\Api;
 use OxidNova\Kernel\Tests\Support\Contract;
 use OxidNova\Kernel\Tests\Support\Operator;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
+use OxidNova\Kernel\Tests\Support\Workbench;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -68,8 +69,8 @@ final class TwoNodeTest extends TestCase
     public function testWriteOfAPluginThatChangedAfterItWasReadIsAConflict(): void
     {
         $id = Operator::of(Api::boot())->register();
-        $nodeA = new PluginRegistry(TestDatabase::connect());
-        $nodeB = new PluginRegistry(TestDatabase::connect());
+        $nodeA = new PluginRegistry(TestDatabase::connect(), Workbench::secretBox());
+        $nodeB = new PluginRegistry(TestDatabase::connect(), Workbench::secretBox());
         $readByA = $nodeA->find($id);
         $readByB = $nodeB->find($id);
         self::assertNotNull($readByA);
@@ -92,8 +93,8 @@ final class TwoNodeTest extends TestCase
     public function testUninstallOfAPluginThatChangedAfterItWasReadIsAConflictAndRemovesNothing(): void
     {
         $id = Operator::of(Api::boot())->register();
-        $nodeA = new PluginRegistry(TestDatabase::connect());
-        $nodeB = new PluginRegistry(TestDatabase::connect());
+        $nodeA = new PluginRegistry(TestDatabase::connect(), Workbench::secretBox());
+        $nodeB = new PluginRegistry(TestDatabase::connect(), Workbench::secretBox());
         $readByB = $nodeB->find($id);
         $readByA = $nodeA->find($id);
         self::assertNotNull($readByA);

@@ -12,6 +12,9 @@ final class Environment
 {
     public const string INSTANCE = 'PLATFORM_INSTANCE_ID';
     public const string TRANSPORT = 'MESSENGER_TRANSPORT_DSN';
+    public const string SECRET_KEY = 'PLATFORM_SECRET_KEY';
+    /** Development only: with "1" a plugin can have a base URL that uses http. */
+    public const string WITHOUT_MTLS = 'PLATFORM_DEV_API_WITHOUT_MTLS';
 
     /** @var array<string, string|null> the values before the first change of a test */
     private static array $before = [];
@@ -38,7 +41,7 @@ final class Environment
     public static function forProcess(): array
     {
         $variables = ['DATABASE_URL' => TestDatabase::url(), 'APP_ENV' => 'test', 'APP_DEBUG' => '0'];
-        foreach ([self::INSTANCE, self::TRANSPORT] as $name) {
+        foreach ([self::INSTANCE, self::TRANSPORT, self::SECRET_KEY, self::WITHOUT_MTLS] as $name) {
             if (is_string($_ENV[$name] ?? null)) {
                 $variables[$name] = $_ENV[$name];
             }

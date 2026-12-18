@@ -53,7 +53,7 @@ final class ReadPluginTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame('', Contract::responseErrors('getPlugin', $response));
-        self::assertSame($created->getContent(), $response->getContent());
+        self::assertSame(Contract::body($created) + ['queued_events' => 0], Contract::body($response));
     }
 
     public function testUnknownIdIsNotFound(): void

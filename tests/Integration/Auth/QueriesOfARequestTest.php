@@ -51,7 +51,8 @@ final class QueriesOfARequestTest extends TestCase
     /**
      * Performance budget of the outbox: the event adds one statement to the transaction of the state change
      * (sprint 06). The others: the check of the connection, the token query, the read and the write of the
-     * plugin, and the audit entry.
+     * plugin, the statement that removes the waiting events of a "discard" subscription (sprint 07), and
+     * the audit entry.
      */
     public function testEventOfAStateChangeAddsOneStatement(): void
     {
@@ -64,7 +65,7 @@ final class QueriesOfARequestTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         $statements = QueryCounter::take();
-        self::assertCount(6, $statements, implode("\n", $statements));
+        self::assertCount(7, $statements, implode("\n", $statements));
         $ofTheEvent = array_filter($statements, static fn (string $sql): bool => str_contains($sql, 'kernel_messages'));
         self::assertCount(1, $ofTheEvent, implode("\n", $statements));
     }

@@ -33,8 +33,8 @@ final class MigrationAtBootTest extends TestCase
 
         $output = $this->migrate($project);
 
-        // The five migrations of the kernel tables and the migration of the module.
-        self::assertStringContainsString('6 migrations', $output);
+        // The eleven migrations of the kernel tables and the migration of the module.
+        self::assertStringContainsString('12 migrations', $output);
         self::assertTrue(TestDatabase::hasTable('fixture_item'));
         $health = $project->kernel()->handle(Request::create('/v1/health'));
         self::assertStringContainsString('"status":"healthy"', (string) $health->getContent());
@@ -50,7 +50,7 @@ final class MigrationAtBootTest extends TestCase
 
     public function testRuntimeWithoutDomainModulesGetsTheTablesOfTheKernel(): void
     {
-        self::assertStringContainsString('5 migrations applied', $this->migrate(FixtureProject::create()));
+        self::assertStringContainsString('11 migrations applied', $this->migrate(FixtureProject::create()));
         self::assertTrue(TestDatabase::hasTable('kernel_plugins'));
     }
 

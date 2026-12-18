@@ -21,10 +21,11 @@ final class RegisterPluginTest extends TestCase
         'name' => 'acme/erp-connector',
         'version' => '1.2.0',
         'base_url' => 'https://merchant.internal:8443',
+        'events_endpoint' => '/events',
         'manifest' => [
             'api' => 'v1',
             'scopes' => ['orders:read'],
-            'events' => ['order.placed@1'],
+            'events' => ['order.created@1'],
             'hooks' => [['hook' => 'pricing.line_items.calculate@1', 'endpoint' => '/hooks/pricing']],
         ],
     ];
