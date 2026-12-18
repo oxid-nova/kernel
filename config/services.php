@@ -11,9 +11,13 @@ use OxidNova\Kernel\Audit\AuditEntries;
 use OxidNova\Kernel\Audit\AuditLog;
 use OxidNova\Kernel\Audit\ExportAuditLogCommand;
 use OxidNova\Kernel\Audit\ExportAuditLogController;
+use OxidNova\Kernel\Audit\OperatorRecord;
 use OxidNova\Kernel\Auth\Authenticator;
 use OxidNova\Kernel\Auth\ClientRegistry;
 use OxidNova\Kernel\Auth\CreateClientCommand;
+use OxidNova\Kernel\Auth\DisableClientCommand;
+use OxidNova\Kernel\Auth\ReplaceCertificateCommand;
+use OxidNova\Kernel\Auth\RevokeTokensCommand;
 use OxidNova\Kernel\Auth\TokenController;
 use OxidNova\Kernel\Auth\TokenStore;
 use OxidNova\Kernel\Database\ConnectionFactory;
@@ -171,6 +175,10 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'priority' => -16]);
     $services->set(TokenController::class)->public();
     $services->set(CreateClientCommand::class);
+    $services->set(DisableClientCommand::class);
+    $services->set(ReplaceCertificateCommand::class);
+    $services->set(RevokeTokensCommand::class);
+    $services->set(OperatorRecord::class);
 
     $services->set(PluginRegistry::class);
     $services->set(SigningKeyCommand::class);

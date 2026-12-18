@@ -55,6 +55,53 @@ final readonly class ClientRegistry
     }
 
     /**
+     * @throws ClientNotFound
+     */
+    public function disable(string $id): void
+    {
+        $this->change($id, ['disabled_at' => UtcTime::toDatabase(UtcTime::now())]);
+    }
+
+    /**
+     * @throws ClientNotFound
+     * @throws ClientNotCreated when the certificate belongs to another client
+     */
+    public function replaceCertificate(string $id, string $fingerprint): void
+    {
+        try {
+            $this->change($id, ['certificate_fingerprint' => $fingerprint]);
+        } catch (UniqueConstraintViolationException) {
+            throw new ClientNotCreated('Another client has this certificate.');
+        }
+    }
+
+    /**
+     * @return int the number of tokens that are removed
+     *
+     * @throws ClientNotFound
+     */
+    public function revokeTokens(string $id): int
+    {
+        if ($this->connection->fetchOne('SELECT id FROM kernel_clients WHERE id = ?', [$id]) === false) {
+            throw ClientNotFound::withId($id);
+        }
+
+        return (int) $this->connection->delete('kernel_tokens', ['client_id' => $id]);
+    }
+
+    /**
+     * @param array<string, string> $values
+     */
+    private function change(string $id, array $values): void
+    {
+        // The same value again changes no row on MySQL: the client is read first.
+        if ($this->connection->fetchOne('SELECT id FROM kernel_clients WHERE id = ?', [$id]) === false) {
+            throw ClientNotFound::withId($id);
+        }
+        $this->connection->update('kernel_clients', $values, ['id' => $id]);
+    }
+
+    /**
      * Revokes the credentials of a merchant module: its clients and their tokens.
      */
     public function removeClientsOfPlugin(string $pluginName): void
