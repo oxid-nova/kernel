@@ -27,7 +27,7 @@ final readonly class PluginLifecycle
 
     public function __construct(
         private PluginRegistry $plugins,
-        private UninstallGuard $guard,
+        private LastHandlerGuard $guard,
         private ClientRegistry $clients,
         private EventRecorder $events,
         private Subscriptions $subscriptions,
@@ -82,6 +82,9 @@ final readonly class PluginLifecycle
             $state = $next($plugin->state);
         } catch (TransitionRefused $refusal) {
             throw ApiProblem::conflict($refusal->getMessage());
+        }
+        if (!$state->isActive()) {
+            $this->guard->check($plugin);
         }
         $changed = $this->plugins->changeState($plugin, $state);
         // Events of a subscription that says "discard" do not wait for a plugin that is disabled.

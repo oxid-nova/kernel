@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Doctrine\DBAL\Connection;
 use OxidNova\Kernel\Api\IdempotencyKeys;
+use OxidNova\Kernel\Api\IdempotentCall;
 use OxidNova\Kernel\Api\NotImplementedController;
 use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Audit\AuditEntries;
@@ -62,7 +63,7 @@ use OxidNova\Kernel\Plugin\PluginRegistry;
 use OxidNova\Kernel\Plugin\RegisterPluginController;
 use OxidNova\Kernel\Plugin\RegistrationRules;
 use OxidNova\Kernel\Plugin\SigningKeyCommand;
-use OxidNova\Kernel\Plugin\UninstallGuard;
+use OxidNova\Kernel\Plugin\LastHandlerGuard;
 use OxidNova\Kernel\Plugin\UninstallPluginController;
 use OxidNova\Kernel\Problem\ProblemDetailsListener;
 use OxidNova\Kernel\Secret\SecretBox;
@@ -161,6 +162,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(OperationCatalog::class)->arg('$operations', '%oxid_nova.operations%');
     $services->set(NotImplementedController::class)->public();
     $services->set(IdempotencyKeys::class);
+    $services->set(IdempotentCall::class);
 
     // Authentication runs after the router and after the connection check, and before each controller.
     $services->set(ClientRegistry::class);
@@ -177,7 +179,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(RegisterPluginController::class)->public();
     $services->set(ListPluginsController::class)->public();
     $services->set(GetPluginController::class)->public();
-    $services->set(UninstallGuard::class);
+    $services->set(LastHandlerGuard::class);
     $services->set(PluginLifecycle::class);
     $services->set(EnablePluginController::class)->public();
     $services->set(DisablePluginController::class)->public();

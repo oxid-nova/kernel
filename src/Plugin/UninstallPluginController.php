@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Plugin;
 
+use OxidNova\Kernel\Api\IdempotentCall;
+use OxidNova\Kernel\Api\StoredResponse;
 use OxidNova\Kernel\Auth\Caller;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -13,14 +15,18 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final readonly class UninstallPluginController
 {
-    public function __construct(private PluginLifecycle $lifecycle)
+    public function __construct(private PluginLifecycle $lifecycle, private IdempotentCall $calls)
     {
     }
 
     public function __invoke(string $pluginId, Request $request): Response
     {
-        $this->lifecycle->uninstall($pluginId, Caller::ofRequest($request)->clientId);
+        $clientId = Caller::ofRequest($request)->clientId;
 
-        return new Response('', 204);
+        return $this->calls->run($request, 'uninstallPlugin', $pluginId, function () use ($pluginId, $clientId) {
+            $this->lifecycle->uninstall($pluginId, $clientId);
+
+            return StoredResponse::empty();
+        });
     }
 }

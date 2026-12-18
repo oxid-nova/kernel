@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Api;
 
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use OxidNova\Kernel\Database\Row;
 use OxidNova\Kernel\Database\UtcTime;
 use OxidNova\Kernel\Problem\ApiProblem;
@@ -17,6 +18,10 @@ use Symfony\Component\HttpFoundation\Request;
 final readonly class IdempotencyKeys
 {
     private const string HEADER = 'Idempotency-Key';
+    private const string TABLE = 'kernel_idempotency_keys';
+    private const string SAVEPOINT = 'idempotency_key';
+    /** The status of a key whose first request has not ended. Only its own transaction sees it. */
+    private const int RUNNING = 0;
 
     public function __construct(private Connection $connection)
     {
@@ -36,40 +41,66 @@ final readonly class IdempotencyKeys
     }
 
     /**
-     * @return StoredResponse|null the first result of the key; null when the key is new
+     * Takes the key for the request, in the transaction of the request. A second request with the key waits
+     * here until that transaction ends: two equal requests at the same time have one effect.
+     *
+     * @param string $request what the key stands for: the same key with a different request is an error
+     *
+     * @return StoredResponse|null the first result of the key; null when this request is the first one
      */
-    public function firstResult(string $clientId, string $operation, string $key, string $body): ?StoredResponse
+    public function begin(string $clientId, string $operation, string $key, string $request): ?StoredResponse
+    {
+        $id = ['client_id' => $clientId, 'operation' => $operation, 'idempotency_key' => $key];
+        $hash = hash('sha256', $request);
+        // PostgreSQL ends a transaction after a failed statement; the savepoint keeps it.
+        $this->connection->createSavepoint(self::SAVEPOINT);
+        try {
+            $this->connection->insert(self::TABLE, $id + [
+                'request_hash' => $hash,
+                'status' => self::RUNNING,
+                'body' => '',
+                'created_at' => UtcTime::toDatabase(UtcTime::now()),
+            ]);
+            $this->connection->releaseSavepoint(self::SAVEPOINT);
+
+            return null;
+        } catch (UniqueConstraintViolationException) {
+            $this->connection->rollbackSavepoint(self::SAVEPOINT);
+        }
+
+        return $this->firstResult($id, $hash);
+    }
+
+    /**
+     * Saves the result of the first request. A request that fails saves nothing: its transaction is rolled
+     * back, and the key is free again.
+     */
+    public function complete(string $clientId, string $operation, string $key, StoredResponse $result): void
+    {
+        $this->connection->update(
+            self::TABLE,
+            ['status' => $result->status, 'body' => $result->body],
+            ['client_id' => $clientId, 'operation' => $operation, 'idempotency_key' => $key],
+        );
+    }
+
+    /**
+     * @param array<string, string> $id
+     */
+    private function firstResult(array $id, string $hash): StoredResponse
     {
         $row = Row::orNull($this->connection->fetchAssociative(
-            'SELECT request_hash, status, body FROM kernel_idempotency_keys'
+            'SELECT request_hash, status, body FROM ' . self::TABLE
             . ' WHERE client_id = ? AND operation = ? AND idempotency_key = ?',
-            [$clientId, $operation, $key],
+            array_values($id),
         ));
-        if ($row === null) {
-            return null;
+        if ($row === null || $row->integer('status') === self::RUNNING) {
+            throw ApiProblem::conflict('The first request with this idempotency key has no result. Send it again.');
         }
-        if (!hash_equals($row->string('request_hash'), hash('sha256', $body))) {
+        if (!hash_equals($row->string('request_hash'), $hash)) {
             throw ApiProblem::unprocessable('The idempotency key was used with a different request.');
         }
 
         return new StoredResponse($row->integer('status'), $row->string('body'));
-    }
-
-    public function remember(
-        string $clientId,
-        string $operation,
-        string $key,
-        string $body,
-        StoredResponse $result,
-    ): void {
-        $this->connection->insert('kernel_idempotency_keys', [
-            'client_id' => $clientId,
-            'operation' => $operation,
-            'idempotency_key' => $key,
-            'request_hash' => hash('sha256', $body),
-            'status' => $result->status,
-            'body' => $result->body,
-            'created_at' => UtcTime::toDatabase(UtcTime::now()),
-        ]);
     }
 }
