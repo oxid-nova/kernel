@@ -9,6 +9,8 @@ All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning
   to it, as a signed HTTP POST (webhook `eventDelivery`), with each transport.
 - New worker `vendor/bin/kernel events:deliver`: it reads the bus, sends the events and removes the rows that
   nothing needs. **Each installation must run it** (one container or more), also with the database transport.
+  It does not start without the three TLS variables (exception: `PLATFORM_DEV_API_WITHOUT_MTLS=1`). With
+  several workers, one reads the bus at a time, and each one sends.
 - `POST /v1/plugins` takes `events_endpoint`, the path for the events, next to `base_url`. A manifest with
   events and no `events_endpoint`, or with an event that the contract does not have, answers 422.
 - **`base_url` must start with `https://`.** The registration answers 422 for another scheme. `http://` is

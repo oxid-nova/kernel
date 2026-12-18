@@ -19,6 +19,15 @@ final class InvalidConfiguration extends RuntimeException
         );
     }
 
+    public static function deliveryTls(): self
+    {
+        return new self(
+            'Set PLATFORM_TLS_CERTIFICATE, PLATFORM_TLS_KEY and PLATFORM_TLS_CLIENT_CA for the delivery worker: '
+            . 'it sends the events with mutual TLS. Without the three files it starts only with '
+            . 'PLATFORM_DEV_API_WITHOUT_MTLS=1 (development).',
+        );
+    }
+
     /**
      * The text names the variable and never its value.
      */

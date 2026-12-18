@@ -56,6 +56,18 @@ enum Engine: string
     }
 
     /**
+     * @return string a statement that gives 1 when it took the lock with the name of its parameter, and 0
+     *                at once when another session holds it
+     */
+    public function tryLockStatement(): string
+    {
+        return match ($this) {
+            self::MySql => 'SELECT COALESCE(GET_LOCK(?, 0), 0)',
+            self::PostgreSql => 'SELECT CASE WHEN pg_try_advisory_lock(hashtext(?)) THEN 1 ELSE 0 END',
+        };
+    }
+
+    /**
      * @return string a statement that releases the lock with the name of its parameter
      */
     public function unlockStatement(): string

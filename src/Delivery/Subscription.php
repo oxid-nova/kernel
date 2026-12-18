@@ -31,7 +31,9 @@ final readonly class Subscription
             if (is_string($name)) {
                 [$event, $version] = explode('@', $name) + [1 => '0'];
                 $mode = $onDisabled === self::DISCARD ? self::DISCARD : self::KEEP;
-                $subscriptions[$name] = new self($event, (int) $version, $mode);
+                $subscription = new self($event, (int) $version, $mode);
+                // The key is the name with the version as a number: "@01" and "@1" are one event.
+                $subscriptions[$subscription->name()] = $subscription;
             }
         }
 

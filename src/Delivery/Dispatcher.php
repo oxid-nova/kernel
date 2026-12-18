@@ -60,18 +60,6 @@ final class Dispatcher
         }
     }
 
-    /**
-     * After a failure of the worker: the requests in flight are stopped without a result. Their events
-     * are free for a worker when the lease ends.
-     */
-    public function abandon(): void
-    {
-        foreach ($this->inFlight as $response) {
-            $response->cancel();
-        }
-        $this->inFlight = [];
-    }
-
     private function start(): int
     {
         $deliveries = $this->claims->claim(self::CONCURRENCY - count($this->inFlight));
@@ -88,9 +76,12 @@ final class Dispatcher
             } catch (TransportExceptionInterface) {
                 $this->fail($delivery);
             } catch (SecretNotReadable) {
-                // The fault of one key, or of the secret key of the installation, is not a fault of the worker.
-                $this->logger->error('Event delivery {id}: the signing key cannot be read.', ['id' => $delivery->id]);
-                $this->fail($delivery);
+                // A fault of the installation, for example a worker with another secret key, and not of the
+                // merchant application: the event loses no attempt. It is tried again when the lease ends.
+                $this->logger->error(
+                    'Event delivery {id}: the signing key cannot be read with PLATFORM_SECRET_KEY.',
+                    ['id' => $delivery->id],
+                );
             }
         }
 

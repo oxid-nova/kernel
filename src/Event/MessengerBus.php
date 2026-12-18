@@ -12,6 +12,9 @@ use Doctrine\DBAL\TransactionIsolationLevel;
 use OxidNova\Kernel\Database\Engine;
 use OxidNova\Kernel\Database\Row;
 use OxidNova\Kernel\Database\UtcTime;
+use Psr\Log\LoggerInterface;
+use SensitiveParameter;
+use UnexpectedValueException;
 
 /**
  * The database transport as a worker reads it: the rows of the Messenger table that are not processed.
@@ -22,8 +25,11 @@ final readonly class MessengerBus implements Bus
 {
     private const int BATCH = 100;
 
-    public function __construct(private Connection $connection, private string $dsn)
-    {
+    public function __construct(
+        private Connection $connection,
+        #[SensitiveParameter] private string $dsn,
+        private LoggerInterface $logger,
+    ) {
     }
 
     /**
@@ -46,7 +52,7 @@ final readonly class MessengerBus implements Bus
                 ->forUpdate(ConflictResolutionMode::SKIP_LOCKED)
                 ->fetchAllAssociative();
             foreach ($rows as $row) {
-                $handler(RecordedEvent::fromJson((new Row($row))->string('body')));
+                $this->handle(new Row($row), $handler);
             }
             if ($rows !== []) {
                 $this->connection->executeStatement(
@@ -58,5 +64,22 @@ final readonly class MessengerBus implements Bus
 
             return count($rows);
         });
+    }
+
+    /**
+     * @param Closure(RecordedEvent): void $handler
+     */
+    private function handle(Row $row, Closure $handler): void
+    {
+        try {
+            $event = RecordedEvent::fromJson($row->string('body'));
+        } catch (UnexpectedValueException) {
+            // The kernel writes only events. A row of another writer must not stop the events behind it.
+            $context = ['id' => $row->integer('id')];
+            $this->logger->error('Event bus: the row {id} of the Messenger table is no event.', $context);
+
+            return;
+        }
+        $handler($event);
     }
 }

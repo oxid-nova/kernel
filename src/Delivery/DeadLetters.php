@@ -46,7 +46,8 @@ final readonly class DeadLetters
     }
 
     /**
-     * The event waits again, as the next event of its plugin, with all retries.
+     * The event waits again, as the next event of its plugin, with all retries. The maximum age of a
+     * waiting event counts from this moment.
      *
      * @return bool false when no dead event has the ID
      */
@@ -57,6 +58,7 @@ final readonly class DeadLetters
             [
                 'state' => DeliveryState::Waiting->value,
                 'attempts' => 0,
+                'created_at' => UtcTime::toDatabase(UtcTime::now()),
                 'available_at' => UtcTime::toDatabase(UtcTime::now()),
                 'finished_at' => null,
             ],

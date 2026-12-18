@@ -24,6 +24,9 @@ final class DeliverCommand
     /** Microseconds between two looks when there was no work: the database transport rule "1 second or less". */
     private const int PAUSE = 250_000;
 
+    /** Microseconds of pause after a failed part, so that a lasting fault does not fill the log. */
+    private const int PAUSE_AFTER_FAILURE = 1_000_000;
+
     /** Seconds between two cleanups that found nothing. */
     private const int CLEANUP_INTERVAL = 60;
 
@@ -31,8 +34,7 @@ final class DeliverCommand
     private int $nextCleanup = 0;
 
     public function __construct(
-        private readonly Bus $bus,
-        private readonly DeliveryQueue $queue,
+        private readonly FanOut $fanOut,
         private readonly Dispatcher $dispatcher,
         private readonly Cleanup $cleanup,
         private readonly Connection $connection,
@@ -45,22 +47,31 @@ final class DeliverCommand
     {
         $this->stop->listen();
         while (!$this->stop->isReceived()) {
-            if ($this->guarded($this->step(...)) === 0) {
+            if ($this->step() === 0) {
                 usleep(self::PAUSE);
             }
         }
-        $this->guarded(function (): int {
-            $this->dispatcher->drain();
-
-            return 0;
-        });
+        $this->guarded($this->drain(...));
 
         return Command::SUCCESS;
     }
 
+    /**
+     * The three parts fail alone: a broker that does not answer stops the reading of the bus, and the
+     * events that wait in the delivery table are sent.
+     */
     private function step(): int
     {
-        return $this->bus->consume($this->queue->add(...)) + $this->dispatcher->tick() + $this->cleanUpWhenDue();
+        return $this->guarded($this->fanOut->run(...))
+            + $this->guarded($this->dispatcher->tick(...))
+            + $this->guarded($this->cleanUpWhenDue(...));
+    }
+
+    private function drain(): int
+    {
+        $this->dispatcher->drain();
+
+        return 0;
     }
 
     private function cleanUpWhenDue(): int
@@ -77,7 +88,9 @@ final class DeliverCommand
 
     /**
      * The process boundary: a failure of the database, of the broker or of the code does not end the
-     * worker. The events of the failed step stay where they were, and the worker tries again after the pause.
+     * worker. The events of the failed part stay where they were, and the worker tries again after a pause.
+     * The database connection is closed: the next statement opens a new one. A request that is in flight
+     * stays in flight; its result is saved with the new connection, or the event is sent again after the lease.
      *
      * @param callable(): int $work
      */
@@ -87,9 +100,9 @@ final class DeliverCommand
             return $work();
         } catch (Throwable $failure) {
             // The text of a failure can hold a DSN, so only the class is written.
-            $this->logger->error('Delivery worker: the step failed ({class}).', ['class' => $failure::class]);
-            $this->dispatcher->abandon();
+            $this->logger->error('Delivery worker: a step failed ({class}).', ['class' => $failure::class]);
             $this->connection->close();
+            usleep(self::PAUSE_AFTER_FAILURE);
 
             return 0;
         }

@@ -26,6 +26,7 @@ use OxidNova\Kernel\Delivery\DeliveryClientFactory;
 use OxidNova\Kernel\Delivery\DeliveryGauge;
 use OxidNova\Kernel\Delivery\DeliveryQueue;
 use OxidNova\Kernel\Delivery\Dispatcher;
+use OxidNova\Kernel\Delivery\FanOut;
 use OxidNova\Kernel\Delivery\NextEvents;
 use OxidNova\Kernel\Delivery\RetryEventCommand;
 use OxidNova\Kernel\Delivery\Subscriptions;
@@ -137,11 +138,13 @@ return static function (ContainerConfigurator $container): void {
             '%env(default::PLATFORM_TLS_CERTIFICATE)%',
             '%env(default::PLATFORM_TLS_KEY)%',
             '%env(default::PLATFORM_TLS_CLIENT_CA)%',
+            '%env(bool:default::PLATFORM_DEV_API_WITHOUT_MTLS)%',
         ]);
     $services->set(Dispatcher::class);
     $services->set(Cleanup::class);
     $services->set(DeliveryGauge::class);
     $services->set(DeadLetters::class);
+    $services->set(FanOut::class)->arg('$dsn', '%env(DATABASE_URL)%');
     $services->set(DeliverCommand::class);
     $services->set(DeadEventsCommand::class);
     $services->set(RetryEventCommand::class);

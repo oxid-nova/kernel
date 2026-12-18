@@ -78,11 +78,13 @@ a secret. All nodes and workers of an installation have the same value. Without 
 when a key was sealed, that signing key cannot be read: make a new one with `plugin:signing-key`.
 
 **Worker.** `vendor/bin/kernel events:deliver` runs until it gets SIGTERM or SIGINT. One container or more.
-It does three things:
+It needs the three TLS variables: without them it starts only with `PLATFORM_DEV_API_WITHOUT_MTLS=1`.
+It does three things, and a failure of one does not stop the other two:
 
 1. It reads the bus (`kernel_messages`, or the RabbitMQ queue) and writes one row into `kernel_deliveries` for
    each plugin that gets the event. With RabbitMQ it also reads `kernel_messages`: the events from before a
-   change of the transport are not lost.
+   change of the transport are not lost. One worker reads the bus at a time (a database lock), so that
+   the order of the events stays; each worker sends.
 2. It sends the rows. Each plugin gets one event at a time, in the order of the bus. A plugin that does not
    answer does not delay another plugin. The request uses the platform certificate as client certificate
    (`PLATFORM_TLS_CERTIFICATE`, `PLATFORM_TLS_KEY`) and accepts a server certificate of the authority
@@ -102,6 +104,9 @@ Delivery is at-least-once. The merchant application ignores an event ID that it 
 events of a subscription with `on_disabled: keep` (the default) wait and are sent after the next enable, in
 order; those with `discard` are not kept, and the waiting ones are removed. `uninstalled`: the subscriptions
 and the waiting events are removed. `GET /v1/plugins/{id}` shows the number of waiting events as `queued_events`.
+
+A signing key that the worker cannot read with its `PLATFORM_SECRET_KEY` is a fault of the installation:
+the event is not sent, loses no attempt and waits; the worker logs an error each 30 seconds.
 
 **Dead events.** A dead event does not block the later events of its plugin. Nothing removes it.
 
