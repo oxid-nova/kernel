@@ -18,6 +18,7 @@ use OxidNova\Kernel\Event\Bus;
 use OxidNova\Kernel\Event\EventSerializer;
 use OxidNova\Kernel\Event\MessengerBus;
 use OxidNova\Kernel\Event\Transport;
+use OxidNova\Kernel\Maintenance\Retention;
 use OxidNova\Kernel\Secret\SecretBox;
 use Psr\Log\NullLogger;
 use RuntimeException;
@@ -94,6 +95,11 @@ final readonly class Workbench
         $claims = new Claims($this->connection, new NextEvents($this->connection));
 
         return new Dispatcher($claims, $client, self::secretBox(), new NullLogger());
+    }
+
+    public function retention(): Retention
+    {
+        return new Retention($this->connection);
     }
 
     public function cleanup(): Cleanup
