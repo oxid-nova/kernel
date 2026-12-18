@@ -110,19 +110,28 @@ final readonly class Operator
         return $id;
     }
 
-    public function enable(string $pluginId): Response
+    /**
+     * @param string|null $key the idempotency key of the call
+     */
+    public function enable(string $pluginId, ?string $key = null): Response
     {
-        return $this->send('POST', '/v1/plugins/' . $pluginId . '/enable');
+        return $this->send('POST', '/v1/plugins/' . $pluginId . '/enable', null, $key);
     }
 
-    public function disable(string $pluginId): Response
+    /**
+     * @param string|null $key the idempotency key of the call
+     */
+    public function disable(string $pluginId, ?string $key = null): Response
     {
-        return $this->send('POST', '/v1/plugins/' . $pluginId . '/disable');
+        return $this->send('POST', '/v1/plugins/' . $pluginId . '/disable', null, $key);
     }
 
-    public function uninstall(string $pluginId): Response
+    /**
+     * @param string|null $key the idempotency key of the call
+     */
+    public function uninstall(string $pluginId, ?string $key = null): Response
     {
-        return $this->send('DELETE', '/v1/plugins/' . $pluginId);
+        return $this->send('DELETE', '/v1/plugins/' . $pluginId, null, $key);
     }
 
     public function read(string $pluginId): Response
@@ -133,8 +142,10 @@ final readonly class Operator
     /**
      * @param array<array-key, mixed>|null $body
      */
-    private function send(string $method, string $path, ?array $body = null): Response
+    private function send(string $method, string $path, ?array $body = null, ?string $key = null): Response
     {
-        return $this->api->send($method, $path, $this->certificate, $this->token, $body);
+        $headers = $key === null ? [] : ['Idempotency-Key' => $key];
+
+        return $this->api->send($method, $path, $this->certificate, $this->token, $body, $headers);
     }
 }

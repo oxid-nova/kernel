@@ -70,11 +70,15 @@ final class UninstallGuardTest extends TestCase
         self::assertSame(409, $operator->uninstall($id)->getStatusCode());
     }
 
+    /**
+     * The API does not disable the only handler (DisableGuardTest). A plugin that an earlier release
+     * disabled is in that state, so the test writes the state into the registry.
+     */
     public function testDisabledPluginIsNotAHandlerAndIsUninstalled(): void
     {
         $operator = Operator::of(Api::boot());
         $id = $operator->registerEnabled('acme/stripe', [self::PAYMENT_START]);
-        $operator->disable($id);
+        TestDatabase::execute("UPDATE kernel_plugins SET state = 'disabled'");
 
         self::assertSame(204, $operator->uninstall($id)->getStatusCode());
     }
