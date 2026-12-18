@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use OxidNova\Kernel\Api\NotImplementedController;
+use OxidNova\Kernel\Audit\ExportAuditLogController;
 use OxidNova\Kernel\Auth\TokenController;
 use OxidNova\Kernel\Health\HealthController;
 use OxidNova\Kernel\Plugin\DisablePluginController;
@@ -20,6 +21,7 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
 return static function (RoutingConfigurator $routes): void {
     $controllers = [
         'getHealth' => HealthController::class,
+        'exportAuditLog' => ExportAuditLogController::class,
         'createToken' => TokenController::class,
         'registerPlugin' => RegisterPluginController::class,
         'listPlugins' => ListPluginsController::class,

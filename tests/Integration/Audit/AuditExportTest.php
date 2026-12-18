@@ -69,12 +69,13 @@ final class AuditExportTest extends TestCase
         for ($call = 0; $call < 4; $call++) {
             $this->api->send('GET', '/v1/plugins', $this->certificate, $this->token);
         }
-        $expected = array_column(TestDatabase::rows('SELECT request_id FROM kernel_audit_log ORDER BY id'), 'request_id');
+        $rows = TestDatabase::rows('SELECT request_id FROM kernel_audit_log ORDER BY id');
+        $expected = array_column($rows, 'request_id');
 
         [$read, $cursor, $pages] = [[], null, 0];
         do {
             $response = $this->export(['limit' => '2'] + ($cursor === null ? [] : ['cursor' => $cursor]));
-            $page = array_column(self::entriesOf($response), 'request_id');
+            $page = self::requestIdsOf($response);
             self::assertLessThanOrEqual(2, count($page));
             $read = [...$read, ...$page];
             $cursor = $response->headers->get('X-Next-Cursor');
@@ -95,7 +96,8 @@ final class AuditExportTest extends TestCase
         $entries = self::entriesOf($this->export(['since' => '2026-06-01T00:00:00+02:00']));
 
         self::assertSame(['listPlugins'], array_column($entries, 'operation'));
-        self::assertStringEndsWith('+00:00', (string) $entries[0]['occurred_at']);
+        self::assertIsString($entries[0]['occurred_at']);
+        self::assertStringEndsWith('+00:00', $entries[0]['occurred_at']);
     }
 
     /**
@@ -183,8 +185,17 @@ final class AuditExportTest extends TestCase
      */
     private static function entriesOf(Response $response): array
     {
-        $lines = array_filter(explode("\n", (string) $response->getContent()), static fn (string $line): bool => $line !== '');
+        $content = trim((string) $response->getContent());
+        $lines = $content === '' ? [] : explode("\n", $content);
 
-        return array_values(array_map(static fn (string $line): array => (array) json_decode($line, true), $lines));
+        return array_map(static fn (string $line): array => (array) json_decode($line, true), $lines);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function requestIdsOf(Response $response): array
+    {
+        return array_values(array_filter(array_column(self::entriesOf($response), 'request_id'), is_string(...)));
     }
 }

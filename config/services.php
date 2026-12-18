@@ -6,7 +6,10 @@ use Doctrine\DBAL\Connection;
 use OxidNova\Kernel\Api\IdempotencyKeys;
 use OxidNova\Kernel\Api\NotImplementedController;
 use OxidNova\Kernel\Api\OperationCatalog;
+use OxidNova\Kernel\Audit\AuditEntries;
 use OxidNova\Kernel\Audit\AuditLog;
+use OxidNova\Kernel\Audit\ExportAuditLogCommand;
+use OxidNova\Kernel\Audit\ExportAuditLogController;
 use OxidNova\Kernel\Auth\Authenticator;
 use OxidNova\Kernel\Auth\ClientRegistry;
 use OxidNova\Kernel\Auth\CreateClientCommand;
@@ -180,6 +183,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(DisablePluginController::class)->public();
     $services->set(UninstallPluginController::class)->public();
 
+    $services->set(AuditEntries::class);
+    $services->set(ExportAuditLogCommand::class);
+    $services->set(ExportAuditLogController::class)->public();
     $services->set(AuditLog::class)->tag('kernel.event_listener', ['event' => 'kernel.response']);
 
     $services->set(Migrator::class)->arg('$migrationPaths', '%oxid_nova.migration_paths%');
