@@ -14,7 +14,7 @@ use OxidNova\Kernel\Plugin\PluginState;
 final readonly class Client
 {
     /** The columns that decide if a client is active, for a query that joins the plugin "p" of the client "c". */
-    public const string ACTIVITY_COLUMNS = 'c.plugin_name, p.state AS plugin_state';
+    public const string ACTIVITY_COLUMNS = 'c.plugin_name, c.disabled_at, p.state AS plugin_state';
 
     public const string PLUGIN_JOIN = ' LEFT JOIN kernel_plugins p ON p.name = c.plugin_name';
 
@@ -27,12 +27,16 @@ final readonly class Client
     }
 
     /**
-     * A client without a plugin is active. The client of a plugin is active while the plugin is enabled.
+     * A client that the operator disabled is not active. Of the other clients, a client without a plugin is
+     * active, and the client of a plugin is active while the plugin is enabled.
      *
      * @param Row $row a row with the columns of ACTIVITY_COLUMNS
      */
     public static function isActiveIn(Row $row): bool
     {
+        if ($row->stringOrNull('disabled_at') !== null) {
+            return false;
+        }
         if ($row->stringOrNull('plugin_name') === null) {
             return true;
         }

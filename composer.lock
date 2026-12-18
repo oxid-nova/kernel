@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f4fb8614be110864ee48e852c5055aea",
+    "content-hash": "2170e640fe91cef442ab69c3dc2a018b",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -618,16 +618,16 @@
         },
         {
             "name": "oxid-nova/platform-contracts",
-            "version": "1.4.0",
+            "version": "1.5.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/platform-contracts.git",
-                "reference": "533ff2bdfbfb421f1e71d7d1d3754b85e62d6df9"
+                "reference": "6b9c182a662ebc728a2c8696a9bd8108bd9eb30d"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/533ff2bdfbfb421f1e71d7d1d3754b85e62d6df9",
-                "reference": "533ff2bdfbfb421f1e71d7d1d3754b85e62d6df9",
+                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/6b9c182a662ebc728a2c8696a9bd8108bd9eb30d",
+                "reference": "6b9c182a662ebc728a2c8696a9bd8108bd9eb30d",
                 "shasum": ""
             },
             "require": {
@@ -688,10 +688,10 @@
             ],
             "description": "Machine-readable contracts of the commerce platform: OpenAPI (merchant REST API), GraphQL SDL (storefront), JSON Schemas (events, hooks, bulk records, plugin manifest).",
             "support": {
-                "source": "https://github.com/oxid-nova/platform-contracts/tree/1.4.0",
+                "source": "https://github.com/oxid-nova/platform-contracts/tree/1.5.0",
                 "issues": "https://github.com/oxid-nova/platform-contracts/issues"
             },
-            "time": "2026-12-18T12:46:01+00:00"
+            "time": "2026-12-18T18:04:41+00:00"
         },
         {
             "name": "psr/cache",
@@ -4104,16 +4104,16 @@
         },
         {
             "name": "oxid-nova/quality",
-            "version": "1.4.0",
+            "version": "1.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/quality.git",
-                "reference": "865eaa2581e95070c04fbbbfb4f078b6b3ee8b96"
+                "reference": "f6ca7697bb393f3251efad5c65318876680e7a60"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/865eaa2581e95070c04fbbbfb4f078b6b3ee8b96",
-                "reference": "865eaa2581e95070c04fbbbfb4f078b6b3ee8b96",
+                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/f6ca7697bb393f3251efad5c65318876680e7a60",
+                "reference": "f6ca7697bb393f3251efad5c65318876680e7a60",
                 "shasum": ""
             },
             "require": {
@@ -4145,10 +4145,10 @@
             ],
             "description": "Shared quality gate of the oxid-nova packages: rule sets, the gate script, the dependency gate and the repository template.",
             "support": {
-                "source": "https://github.com/oxid-nova/quality/tree/tools-3",
+                "source": "https://github.com/oxid-nova/quality/tree/1.6.0",
                 "issues": "https://github.com/oxid-nova/quality/issues"
             },
-            "time": "2026-12-17T17:14:59+00:00"
+            "time": "2026-12-18T18:04:30+00:00"
         },
         {
             "name": "pdepend/pdepend",

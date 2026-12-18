@@ -9,8 +9,13 @@ declare(strict_types=1);
 use OxidNova\Kernel\Kernel;
 use Symfony\Bundle\FrameworkBundle\Console\Application;
 
-require_once dirname((string) $_composer_autoload_path) . '/autoload_runtime.php';
+// The Composer proxy sets this variable to the autoload file of the runtime project.
+$autoload = $GLOBALS['_composer_autoload_path'] ?? null;
+if (!is_string($autoload)) {
+    fwrite(STDERR, "Run the console through the Composer proxy of the runtime project: vendor/bin/kernel\n");
+    exit(1);
+}
 
-return static fn (array $context): Application => new Application(
-    Kernel::ofInstalledProject((string) $context['APP_ENV'], (bool) $context['APP_DEBUG']),
-);
+require_once dirname($autoload) . '/autoload_runtime.php';
+
+return static fn (array $context): Application => new Application(Kernel::ofRuntimeContext($context));

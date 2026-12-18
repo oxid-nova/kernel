@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Plugin;
 
 use JsonException;
-use OxidNova\Kernel\Api\IdempotencyKeys;
+use OxidNova\Kernel\Api\IdempotentCall;
 use OxidNova\Kernel\Api\StoredResponse;
 use OxidNova\Kernel\Auth\Caller;
 use OxidNova\Kernel\Problem\ApiProblem;
 use OxidNova\PlatformContracts\Api\MerchantApi;
-use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * POST /v1/plugins of the public contract (operation "registerPlugin"). The plugin, its event and the
@@ -26,28 +26,21 @@ final readonly class RegisterPluginController
         private MerchantApi $api,
         private PluginLifecycle $lifecycle,
         private RegistrationRules $rules,
-        private IdempotencyKeys $keys,
+        private IdempotentCall $calls,
     ) {
     }
 
-    public function __invoke(Request $request): JsonResponse
+    public function __invoke(Request $request): Response
     {
-        $clientId = Caller::ofRequest($request)->clientId;
-        $key = IdempotencyKeys::keyOf($request);
         $body = $request->getContent();
-        $first = $key === null ? null : $this->keys->firstResult($clientId, self::OPERATION, $key, $body);
-        if ($first !== null) {
-            return $first->toResponse();
-        }
-        $plugin = $this->pluginOf($body);
-        $request->attributes->set(Plugin::REQUEST_ATTRIBUTE, $plugin->id);
-        $this->lifecycle->install($plugin, $clientId);
-        $result = new StoredResponse(201, json_encode($plugin->toContract(), JSON_THROW_ON_ERROR));
-        if ($key !== null) {
-            $this->keys->remember($clientId, self::OPERATION, $key, $body, $result);
-        }
 
-        return $result->toResponse();
+        return $this->calls->run($request, self::OPERATION, $body, function () use ($request, $body): StoredResponse {
+            $plugin = $this->pluginOf($body);
+            $request->attributes->set(Plugin::REQUEST_ATTRIBUTE, $plugin->id);
+            $this->lifecycle->install($plugin, Caller::ofRequest($request)->clientId);
+
+            return StoredResponse::json(201, $plugin->toContract());
+        });
     }
 
     private function pluginOf(string $body): Plugin

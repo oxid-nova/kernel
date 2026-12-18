@@ -25,6 +25,14 @@ final class UtcTime
         return $time->setTimezone(new DateTimeZone('UTC'))->format(self::FORMAT);
     }
 
+    /**
+     * @return string the time that was the given number of seconds ago, in the form of the database
+     */
+    public static function before(int $seconds): string
+    {
+        return self::toDatabase(self::now()->modify('-' . $seconds . ' seconds'));
+    }
+
     public static function fromDatabase(string $value): DateTimeImmutable
     {
         return new DateTimeImmutable($value, new DateTimeZone('UTC'));

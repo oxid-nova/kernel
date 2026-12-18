@@ -7,13 +7,14 @@ namespace OxidNova\Kernel\Plugin;
 use OxidNova\Kernel\Problem\ApiProblem;
 
 /**
- * A plugin cannot be uninstalled while it is the only enabled handler of a hook with failure mode "closed"
- * (architecture document, section 9.6.4 rule 6). The operator must first enable a different handler.
+ * A plugin cannot be uninstalled and cannot be disabled while it is the only enabled handler of a hook with
+ * failure mode "closed" (architecture document, section 9.6.4 rule 6). The operator must first enable a
+ * different handler.
  *
  * The check locks the enabled plugins until the transaction of the request ends. Two requests that
- * uninstall the two last handlers of a hook at the same time cannot both pass.
+ * take away the two last handlers of a hook at the same time cannot both pass.
  */
-final readonly class UninstallGuard
+final readonly class LastHandlerGuard
 {
     public function __construct(private PluginRegistry $plugins)
     {

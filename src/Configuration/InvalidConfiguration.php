@@ -11,6 +11,11 @@ use RuntimeException;
  */
 final class InvalidConfiguration extends RuntimeException
 {
+    public static function runtimeContext(string $variable): self
+    {
+        return new self('The runtime did not give a valid ' . $variable . ' to the kernel.');
+    }
+
     public static function instanceId(): self
     {
         return new self(

@@ -6,6 +6,7 @@ namespace OxidNova\Kernel\Delivery;
 
 use Doctrine\DBAL\Connection;
 use OxidNova\Kernel\Event\Bus;
+use OxidNova\Kernel\Maintenance\Retention;
 use OxidNova\Kernel\Worker\StopSignal;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -37,6 +38,7 @@ final class DeliverCommand
         private readonly FanOut $fanOut,
         private readonly Dispatcher $dispatcher,
         private readonly Cleanup $cleanup,
+        private readonly Retention $retention,
         private readonly Connection $connection,
         private readonly StopSignal $stop,
         private readonly LoggerInterface $logger,
@@ -79,7 +81,7 @@ final class DeliverCommand
         if (time() < $this->nextCleanup) {
             return 0;
         }
-        $removed = $this->cleanup->run();
+        $removed = $this->cleanup->run() + $this->retention->run();
         // After a cleanup that removed rows, the next step looks again: a batch can be full.
         $this->nextCleanup = $removed > 0 ? 0 : time() + self::CLEANUP_INTERVAL;
 

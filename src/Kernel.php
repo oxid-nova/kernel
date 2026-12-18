@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel;
 
 use Composer\InstalledVersions;
+use OxidNova\Kernel\Configuration\InvalidConfiguration;
 use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Module\ModuleLoader;
 use OxidNova\KernelContracts\Module;
@@ -33,9 +34,30 @@ final class Kernel extends SymfonyKernel
     }
 
     /**
+     * The kernel for an entry point, from the context that the Symfony runtime gives to it.
+     *
+     * @param array<array-key, mixed> $context
+     */
+    public static function ofRuntimeContext(array $context): self
+    {
+        $environment = $context['APP_ENV'] ?? null;
+        // The filter reads a missing value as "false": only a value that exists is a switch.
+        $switch = $context['APP_DEBUG'] ?? null;
+        $debug = $switch === null ? null : filter_var($switch, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
+        if (!is_string($environment) || $environment === '') {
+            throw InvalidConfiguration::runtimeContext('APP_ENV');
+        }
+        if ($debug === null) {
+            throw InvalidConfiguration::runtimeContext('APP_DEBUG');
+        }
+
+        return self::ofInstalledProject($environment, $debug);
+    }
+
+    /**
      * The kernel of the Composer project in which this package is installed.
      */
-    public static function ofInstalledProject(string $environment, bool $debug): self
+    private static function ofInstalledProject(string $environment, bool $debug): self
     {
         return new self((string) realpath(InstalledVersions::getRootPackage()['install_path']), $environment, $debug);
     }

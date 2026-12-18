@@ -14,5 +14,5 @@ return static function (array $context): Kernel {
     // One line for each worker start: the benchmark counts them to prove that the kernel boots one time.
     error_log('oxid-nova kernel: worker started');
 
-    return Kernel::ofInstalledProject((string) $context['APP_ENV'], (bool) $context['APP_DEBUG']);
+    return Kernel::ofRuntimeContext($context);
 };

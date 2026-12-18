@@ -26,6 +26,15 @@ https://:8443 {
 			trust_pool file {$PLATFORM_TLS_CLIENT_CA}
 		}
 	}
+	# The request body limit of the API: 1 MiB (owner decision 2026-12-18). The bulk path gets its own
+	# limit later. A larger request is refused before PHP reads it, with problem details.
+	request_body {
+		max_size 1MiB
+	}
+	handle_errors 413 {
+		header Content-Type application/problem+json
+		respond `{"type":"about:blank","title":"Content Too Large","status":413}` 413
+	}
 	root /app/vendor/oxid-nova/kernel/public
 	php_server {
 		# The kernel knows a client by the fingerprint of its verified certificate. A request cannot set

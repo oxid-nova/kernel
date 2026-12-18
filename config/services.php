@@ -4,12 +4,20 @@ declare(strict_types=1);
 
 use Doctrine\DBAL\Connection;
 use OxidNova\Kernel\Api\IdempotencyKeys;
+use OxidNova\Kernel\Api\IdempotentCall;
 use OxidNova\Kernel\Api\NotImplementedController;
 use OxidNova\Kernel\Api\OperationCatalog;
+use OxidNova\Kernel\Audit\AuditEntries;
 use OxidNova\Kernel\Audit\AuditLog;
+use OxidNova\Kernel\Audit\ExportAuditLogCommand;
+use OxidNova\Kernel\Audit\ExportAuditLogController;
+use OxidNova\Kernel\Audit\OperatorRecord;
 use OxidNova\Kernel\Auth\Authenticator;
 use OxidNova\Kernel\Auth\ClientRegistry;
 use OxidNova\Kernel\Auth\CreateClientCommand;
+use OxidNova\Kernel\Auth\DisableClientCommand;
+use OxidNova\Kernel\Auth\ReplaceCertificateCommand;
+use OxidNova\Kernel\Auth\RevokeTokensCommand;
 use OxidNova\Kernel\Auth\TokenController;
 use OxidNova\Kernel\Auth\TokenStore;
 use OxidNova\Kernel\Database\ConnectionFactory;
@@ -18,6 +26,7 @@ use OxidNova\Kernel\Database\ConnectionKeeper;
 use OxidNova\Kernel\Database\RequestTransaction;
 use OxidNova\Kernel\Database\ServerCheck;
 use OxidNova\Kernel\Delivery\Claims;
+use OxidNova\Kernel\Database\OldRows;
 use OxidNova\Kernel\Delivery\Cleanup;
 use OxidNova\Kernel\Delivery\DeadEventsCommand;
 use OxidNova\Kernel\Delivery\DeadLetters;
@@ -45,6 +54,7 @@ use OxidNova\Kernel\Event\RelayCommand;
 use OxidNova\Kernel\Event\SelectedTransport;
 use OxidNova\Kernel\Health\HealthCheck;
 use OxidNova\Kernel\Health\HealthController;
+use OxidNova\Kernel\Maintenance\Retention;
 use OxidNova\Kernel\Migration\MigrateCommand;
 use OxidNova\Kernel\Migration\MigrationLock;
 use OxidNova\Kernel\Migration\Migrator;
@@ -57,7 +67,7 @@ use OxidNova\Kernel\Plugin\PluginRegistry;
 use OxidNova\Kernel\Plugin\RegisterPluginController;
 use OxidNova\Kernel\Plugin\RegistrationRules;
 use OxidNova\Kernel\Plugin\SigningKeyCommand;
-use OxidNova\Kernel\Plugin\UninstallGuard;
+use OxidNova\Kernel\Plugin\LastHandlerGuard;
 use OxidNova\Kernel\Plugin\UninstallPluginController;
 use OxidNova\Kernel\Problem\ProblemDetailsListener;
 use OxidNova\Kernel\Secret\SecretBox;
@@ -141,6 +151,8 @@ return static function (ContainerConfigurator $container): void {
             '%env(bool:default::PLATFORM_DEV_API_WITHOUT_MTLS)%',
         ]);
     $services->set(Dispatcher::class);
+    $services->set(OldRows::class);
+    $services->set(Retention::class);
     $services->set(Cleanup::class);
     $services->set(DeliveryGauge::class);
     $services->set(DeadLetters::class);
@@ -154,6 +166,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(OperationCatalog::class)->arg('$operations', '%oxid_nova.operations%');
     $services->set(NotImplementedController::class)->public();
     $services->set(IdempotencyKeys::class);
+    $services->set(IdempotentCall::class);
 
     // Authentication runs after the router and after the connection check, and before each controller.
     $services->set(ClientRegistry::class);
@@ -162,6 +175,10 @@ return static function (ContainerConfigurator $container): void {
         ->tag('kernel.event_listener', ['event' => 'kernel.request', 'priority' => -16]);
     $services->set(TokenController::class)->public();
     $services->set(CreateClientCommand::class);
+    $services->set(DisableClientCommand::class);
+    $services->set(ReplaceCertificateCommand::class);
+    $services->set(RevokeTokensCommand::class);
+    $services->set(OperatorRecord::class);
 
     $services->set(PluginRegistry::class);
     $services->set(SigningKeyCommand::class);
@@ -170,12 +187,15 @@ return static function (ContainerConfigurator $container): void {
     $services->set(RegisterPluginController::class)->public();
     $services->set(ListPluginsController::class)->public();
     $services->set(GetPluginController::class)->public();
-    $services->set(UninstallGuard::class);
+    $services->set(LastHandlerGuard::class);
     $services->set(PluginLifecycle::class);
     $services->set(EnablePluginController::class)->public();
     $services->set(DisablePluginController::class)->public();
     $services->set(UninstallPluginController::class)->public();
 
+    $services->set(AuditEntries::class);
+    $services->set(ExportAuditLogCommand::class);
+    $services->set(ExportAuditLogController::class)->public();
     $services->set(AuditLog::class)->tag('kernel.event_listener', ['event' => 'kernel.response']);
 
     $services->set(Migrator::class)->arg('$migrationPaths', '%oxid_nova.migration_paths%');

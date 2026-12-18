@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Support;
 
 use Doctrine\DBAL\Connection;
+use OxidNova\Kernel\Database\OldRows;
 use OxidNova\Kernel\Delivery\Claims;
 use OxidNova\Kernel\Delivery\Cleanup;
 use OxidNova\Kernel\Delivery\DeliveryClientFactory;
@@ -18,6 +19,7 @@ use OxidNova\Kernel\Event\Bus;
 use OxidNova\Kernel\Event\EventSerializer;
 use OxidNova\Kernel\Event\MessengerBus;
 use OxidNova\Kernel\Event\Transport;
+use OxidNova\Kernel\Maintenance\Retention;
 use OxidNova\Kernel\Secret\SecretBox;
 use Psr\Log\NullLogger;
 use RuntimeException;
@@ -96,9 +98,14 @@ final readonly class Workbench
         return new Dispatcher($claims, $client, self::secretBox(), new NullLogger());
     }
 
+    public function retention(): Retention
+    {
+        return new Retention(new OldRows($this->connection));
+    }
+
     public function cleanup(): Cleanup
     {
-        return new Cleanup($this->connection, new NullLogger());
+        return new Cleanup(new OldRows($this->connection), new NullLogger());
     }
 
     /**
