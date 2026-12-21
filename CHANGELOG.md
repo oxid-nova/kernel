@@ -2,7 +2,7 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
-## 0.7.0 — unreleased
+## 0.7.0 — 2026-12-21
 
 Domain modules implement operations of the public API (sprint 10; `oxid-nova/kernel-contracts` 0.3.0). No
 migration.
