@@ -101,6 +101,8 @@ final class AuditExportTest extends TestCase
     }
 
     /**
+     * A parameter that the contract refuses is a bad request (400), as for each operation of the API.
+     *
      * @param array<string, string> $query
      */
     #[DataProvider('queriesThatAreNotValid')]
@@ -108,7 +110,8 @@ final class AuditExportTest extends TestCase
     {
         $response = $this->export($query);
 
-        self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('', Contract::problemErrors($response));
     }
 
     /**

@@ -49,6 +49,19 @@ final class ModuleOperationTest extends TestCase
         self::assertStringContainsString('view', (string) $response->getContent());
     }
 
+    /**
+     * The kernel checks the path and query parameters against the contract. The adapter of the test module
+     * answers 404 for this SKU: the status 400 shows that the adapter did not run.
+     */
+    public function testParameterThatTheContractRefusesIsAProblemWithStatus400BeforeTheModuleRuns(): void
+    {
+        $response = self::get('/v1/products/' . str_repeat('S', 65));
+
+        self::assertSame(400, $response->getStatusCode());
+        self::assertSame('', Contract::problemErrors($response));
+        self::assertStringContainsString('sku', (string) $response->getContent());
+    }
+
     public function testOperationThatNoModuleImplementsAnswers501(): void
     {
         self::assertSame(501, self::get('/v1/categories')->getStatusCode());
