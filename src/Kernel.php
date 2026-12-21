@@ -8,6 +8,7 @@ use Composer\InstalledVersions;
 use OxidNova\Kernel\Configuration\InvalidConfiguration;
 use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Module\ModuleLoader;
+use OxidNova\Kernel\Module\ModuleOperations;
 use OxidNova\KernelContracts\Module;
 use OxidNova\PlatformContracts\Api\MerchantApi;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
@@ -90,9 +91,11 @@ final class Kernel extends SymfonyKernel
         $container->setParameter('oxid_nova.kernel_version', $kernelVersion);
         $container->setParameter('oxid_nova.domain_version', $loader->domainVersion());
         $container->setParameter('oxid_nova.migration_paths', array_merge(self::MIGRATIONS, ...$paths));
-        $container->setParameter('oxid_nova.operations', OperationCatalog::compile(MerchantApi::version1()));
+        $contract = MerchantApi::version1();
+        $container->setParameter('oxid_nova.operations', OperationCatalog::compile($contract));
         foreach ($modules as $module) {
             $module->registerServices($container);
         }
+        ModuleOperations::register($container, $modules, array_column($contract->operations(), 'id'));
     }
 }

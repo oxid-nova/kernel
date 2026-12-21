@@ -13,6 +13,11 @@ final class ForeignMigrationModule implements Module
     {
     }
 
+    public function apiOperations(): array
+    {
+        return [];
+    }
+
     public function migrationPaths(): array
     {
         return ['OxidNova\\Kernel\\Tests\\Fixtures\\ForeignMigrations' => dirname(__DIR__) . '/ForeignMigrations'];

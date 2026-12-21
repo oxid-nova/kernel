@@ -20,6 +20,11 @@ final class QueryCountingModule implements Module
             ->setArguments(['%env(DATABASE_URL)%']);
     }
 
+    public function apiOperations(): array
+    {
+        return [];
+    }
+
     public function migrationPaths(): array
     {
         return [];

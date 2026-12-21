@@ -14,6 +14,11 @@ final class EmptyModule implements Module
         $container->setParameter('fixture.empty_module_loaded', true);
     }
 
+    public function apiOperations(): array
+    {
+        return [];
+    }
+
     public function migrationPaths(): array
     {
         return [];

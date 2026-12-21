@@ -13,6 +13,11 @@ final class FailingMigrationModule implements Module
     {
     }
 
+    public function apiOperations(): array
+    {
+        return [];
+    }
+
     public function migrationPaths(): array
     {
         return ['OxidNova\\Kernel\\Tests\\Fixtures\\FailingMigrations' => dirname(__DIR__) . '/FailingMigrations'];

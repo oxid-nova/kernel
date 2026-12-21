@@ -2,6 +2,22 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.7.0 — 2026-12-21
+
+Domain modules implement operations of the public API (sprint 10; `oxid-nova/kernel-contracts` 0.3.0). No
+migration.
+
+- A module names an adapter (`KernelContracts\Api\ApiOperation`) for each operation that it implements
+  (`Module::apiOperations()`). The kernel keeps the route, the certificate, the token, the scopes and the audit
+  log of the operation, and gives the path and query parameters to the adapter. The result of the adapter
+  becomes the JSON response or the problem details (400, 404).
+- An operation without a controller of the kernel and without an adapter answers 501, as before.
+- The start stops (`ModuleNotLoadable`) when a module names an operation of the kernel, an operation that the
+  contract does not have, or an operation that another module names, and when the service that it names
+  for an operation is missing or is not an `ApiOperation`.
+- `Api\KernelOperations` has the controllers of the kernel. `Api\NotImplementedController` is removed.
+- **Breaking for a module:** `Module` of `kernel-contracts` 0.3.0 has the new method `apiOperations()`.
+
 ## 0.6.0 — 2026-12-18
 
 Hardening (sprint 09; `oxid-nova/platform-contracts` 1.5.0). Four migrations: three indexes and the column

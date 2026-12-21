@@ -16,6 +16,11 @@ final class ResettableModule implements Module
             ->addTag('kernel.event_listener', ['event' => 'kernel.response']);
     }
 
+    public function apiOperations(): array
+    {
+        return [];
+    }
+
     public function migrationPaths(): array
     {
         return [];
