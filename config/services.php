@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Doctrine\DBAL\Connection;
+use OxidNova\Kernel\Api\CheckedParameters;
 use OxidNova\Kernel\Api\IdempotencyKeys;
 use OxidNova\Kernel\Api\IdempotentCall;
 use OxidNova\Kernel\Api\ModuleOperationController;
@@ -166,6 +167,7 @@ return static function (ContainerConfigurator $container): void {
     $services->set(OperationCatalog::class)->arg('$operations', '%oxid_nova.operations%');
     // The kernel gives the adapters of the domain modules to this controller when it loads the modules.
     $services->set(ModuleOperationController::class)->public();
+    $services->set(CheckedParameters::class);
     $services->set(IdempotencyKeys::class);
     $services->set(IdempotentCall::class);
 

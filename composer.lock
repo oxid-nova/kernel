@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "4be63bdb01cfa5a10f3864a5c60410aa",
+    "content-hash": "ff7ab2b15de8b14bfe9f9ad07ba08fe5",
     "packages": [
         {
             "name": "doctrine/dbal",
@@ -618,16 +618,16 @@
         },
         {
             "name": "oxid-nova/platform-contracts",
-            "version": "1.5.0",
+            "version": "dev-sprint-11-user",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/platform-contracts.git",
-                "reference": "6b9c182a662ebc728a2c8696a9bd8108bd9eb30d"
+                "reference": "b3c83b165e047254699f441ac0344f5fbd05b5aa"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/6b9c182a662ebc728a2c8696a9bd8108bd9eb30d",
-                "reference": "6b9c182a662ebc728a2c8696a9bd8108bd9eb30d",
+                "url": "https://api.github.com/repos/oxid-nova/platform-contracts/zipball/b3c83b165e047254699f441ac0344f5fbd05b5aa",
+                "reference": "b3c83b165e047254699f441ac0344f5fbd05b5aa",
                 "shasum": ""
             },
             "require": {
@@ -688,10 +688,10 @@
             ],
             "description": "Machine-readable contracts of the commerce platform: OpenAPI (merchant REST API), GraphQL SDL (storefront), JSON Schemas (events, hooks, bulk records, plugin manifest).",
             "support": {
-                "source": "https://github.com/oxid-nova/platform-contracts/tree/1.5.0",
+                "source": "https://github.com/oxid-nova/platform-contracts/tree/sprint-11-user",
                 "issues": "https://github.com/oxid-nova/platform-contracts/issues"
             },
-            "time": "2026-12-18T18:04:41+00:00"
+            "time": "2026-12-21T15:53:49+00:00"
         },
         {
             "name": "psr/cache",
@@ -4104,16 +4104,16 @@
         },
         {
             "name": "oxid-nova/quality",
-            "version": "1.6.0",
+            "version": "dev-sprint-11-user",
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/quality.git",
-                "reference": "f6ca7697bb393f3251efad5c65318876680e7a60"
+                "reference": "369d6a0a52cb6853e27b7e2f3e2e29dcb094f9b5"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/f6ca7697bb393f3251efad5c65318876680e7a60",
-                "reference": "f6ca7697bb393f3251efad5c65318876680e7a60",
+                "url": "https://api.github.com/repos/oxid-nova/quality/zipball/369d6a0a52cb6853e27b7e2f3e2e29dcb094f9b5",
+                "reference": "369d6a0a52cb6853e27b7e2f3e2e29dcb094f9b5",
                 "shasum": ""
             },
             "require": {
@@ -4145,10 +4145,10 @@
             ],
             "description": "Shared quality gate of the oxid-nova packages: rule sets, the gate script, the dependency gate and the repository template.",
             "support": {
-                "source": "https://github.com/oxid-nova/quality/tree/1.6.0",
+                "source": "https://github.com/oxid-nova/quality/tree/sprint-11-user",
                 "issues": "https://github.com/oxid-nova/quality/issues"
             },
-            "time": "2026-12-18T18:04:30+00:00"
+            "time": "2026-12-21T15:39:39+00:00"
         },
         {
             "name": "pdepend/pdepend",
@@ -6306,9 +6306,25 @@
             "published-time": "2025-12-08T11:19:39+00:00"
         }
     ],
-    "aliases": [],
+    "aliases": [
+        {
+            "package": "oxid-nova/platform-contracts",
+            "version": "dev-sprint-11-user",
+            "alias": "1.6.0",
+            "alias_normalized": "1.6.0.0"
+        },
+        {
+            "package": "oxid-nova/quality",
+            "version": "dev-sprint-11-user",
+            "alias": "1.7.0",
+            "alias_normalized": "1.7.0.0"
+        }
+    ],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "oxid-nova/platform-contracts": 20,
+        "oxid-nova/quality": 20
+    },
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {

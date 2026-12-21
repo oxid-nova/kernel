@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Integration\Audit;
 
 use OxidNova\Kernel\Tests\Support\Api;
+use OxidNova\Kernel\Tests\Support\Contract;
 use OxidNova\Kernel\Tests\Support\Certificate;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
 use OxidNova\PlatformContracts\Api\MerchantApi;
@@ -101,6 +102,8 @@ final class AuditExportTest extends TestCase
     }
 
     /**
+     * A parameter that the contract refuses is a bad request (400), as for each operation of the API.
+     *
      * @param array<string, string> $query
      */
     #[DataProvider('queriesThatAreNotValid')]
@@ -108,7 +111,8 @@ final class AuditExportTest extends TestCase
     {
         $response = $this->export($query);
 
-        self::assertSame(422, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame(400, $response->getStatusCode(), (string) $response->getContent());
+        self::assertSame('', Contract::problemErrors($response));
     }
 
     /**

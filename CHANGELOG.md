@@ -2,6 +2,18 @@
 
 All changes of `oxid-nova/kernel` that ship. Versions follow semantic versioning.
 
+## 0.8.0 — unreleased
+
+The kernel checks the parameters of a request against the contract (sprint 11;
+`oxid-nova/platform-contracts` 1.6.0). No migration.
+
+- Before the adapter of a module runs, the kernel checks the path and query parameters against the parameters
+  that the contract declares for the operation (`Api\CheckedParameters`). A parameter that the contract refuses
+  is a problem with the status 400 that names the parameter. A parameter that the contract does not name
+  goes to the adapter as before.
+- **Changed answer:** `exportAuditLog` answers 400, not 422, for a `limit`, `since` or `cursor` that is not
+  valid. The contract declares 400 for the operation since 1.5.0.
+
 ## 0.7.0 — 2026-12-21
 
 Domain modules implement operations of the public API (sprint 10; `oxid-nova/kernel-contracts` 0.3.0). No
