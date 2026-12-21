@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OxidNova\Kernel\Tests\Integration\Audit;
 
 use OxidNova\Kernel\Tests\Support\Api;
+use OxidNova\Kernel\Tests\Support\Contract;
 use OxidNova\Kernel\Tests\Support\Certificate;
 use OxidNova\Kernel\Tests\Support\TestDatabase;
 use OxidNova\PlatformContracts\Api\MerchantApi;

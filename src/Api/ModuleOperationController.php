@@ -7,7 +7,6 @@ namespace OxidNova\Kernel\Api;
 use LogicException;
 use OxidNova\Kernel\Problem\ApiProblem;
 use OxidNova\KernelContracts\Api\ApiOperation;
-use OxidNova\KernelContracts\Api\ApiRequest;
 use OxidNova\KernelContracts\Api\ApiResult;
 use Psr\Container\ContainerInterface;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -16,14 +15,15 @@ use Symfony\Component\HttpFoundation\Request;
 /**
  * The controller of each operation of the contract that the kernel does not implement itself. The operation
  * has a route, so that authentication and scopes protect it as the contract says. The adapter of a domain
- * module does the work; an operation that no module of the runtime implements answers 501.
+ * module does the work, with parameters that the contract permits; an operation that no module of the
+ * runtime implements answers 501.
  */
 final readonly class ModuleOperationController
 {
     /**
      * @param ContainerInterface $adapters operationId => the adapter that a module registered
      */
-    public function __construct(private ContainerInterface $adapters)
+    public function __construct(private ContainerInterface $adapters, private CheckedParameters $parameters)
     {
     }
 
@@ -39,10 +39,7 @@ final readonly class ModuleOperationController
             throw new LogicException('The adapter of the operation ' . $operation . ' is not an ApiOperation.');
         }
 
-        return self::response($adapter->handle(new ApiRequest(
-            self::texts((array) $request->attributes->get('_route_params')),
-            self::texts($request->query->all()),
-        )));
+        return self::response($adapter->handle($this->parameters->checked($request)));
     }
 
     private static function response(ApiResult $result): JsonResponse
@@ -52,22 +49,5 @@ final readonly class ModuleOperationController
             400 => throw ApiProblem::badRequest((string) $result->detail),
             default => throw ApiProblem::notFound(),
         };
-    }
-
-    /**
-     * @param array<array-key, mixed> $values
-     *
-     * @return array<string, string> the parameters that have one text value
-     */
-    private static function texts(array $values): array
-    {
-        $texts = [];
-        foreach ($values as $name => $value) {
-            if (is_string($value)) {
-                $texts[(string) $name] = $value;
-            }
-        }
-
-        return $texts;
     }
 }
