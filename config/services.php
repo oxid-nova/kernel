@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Doctrine\DBAL\Connection;
 use OxidNova\Kernel\Api\IdempotencyKeys;
 use OxidNova\Kernel\Api\IdempotentCall;
-use OxidNova\Kernel\Api\NotImplementedController;
+use OxidNova\Kernel\Api\ModuleOperationController;
 use OxidNova\Kernel\Api\OperationCatalog;
 use OxidNova\Kernel\Audit\AuditEntries;
 use OxidNova\Kernel\Audit\AuditLog;
@@ -164,7 +164,8 @@ return static function (ContainerConfigurator $container): void {
     // The public contract: the reader of the OpenAPI file, and the compiled list of its operations.
     $services->set(MerchantApi::class)->factory([MerchantApi::class, 'version1']);
     $services->set(OperationCatalog::class)->arg('$operations', '%oxid_nova.operations%');
-    $services->set(NotImplementedController::class)->public();
+    // The kernel gives the adapters of the domain modules to this controller when it loads the modules.
+    $services->set(ModuleOperationController::class)->public();
     $services->set(IdempotencyKeys::class);
     $services->set(IdempotentCall::class);
 
