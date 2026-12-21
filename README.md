@@ -7,9 +7,9 @@ Tier 1 of the commerce platform: API gateway, authentication, plugin registry, h
 | Path | Content |
 | ---- | ------- |
 | `src/Kernel.php` | The kernel. It loads `config/services.php`, `config/routes.php` and the domain modules of the runtime. |
-| `src/Module` | Finds the domain modules in the `composer.json` of the runtime. |
+| `src/Module` | Finds the domain modules in the `composer.json` of the runtime, and registers the API operations that they implement. |
 | `config/routes.php` | The routes: each operation of the OpenAPI file, with the controller of each implemented one. |
-| `src/Api` | The operations of the contract in compiled form, idempotency keys, the 501 controller. |
+| `src/Api` | The operations of the contract in compiled form, idempotency keys, the controllers of the kernel operations (`KernelOperations`), and the controller that gives an operation to the adapter of a domain module (`ModuleOperationController`; 501 without an adapter). |
 | `src/Auth` | Client registry, token endpoint, the authenticator, and the commands of the operator for a client (`client:create`, `client:disable`, `client:certificate`, `client:revoke-tokens`). |
 | `src/Plugin`, `src/Audit` | The plugin registry with its state machine and lifecycle (enable, disable, uninstall), and the audit log with its export (`audit:export`, operation `exportAuditLog`). |
 | `src/Maintenance` | The cleanup of expired tokens, old idempotency keys and old audit entries. The delivery worker runs it. |

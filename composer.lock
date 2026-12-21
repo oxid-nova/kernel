@@ -558,12 +558,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/oxid-nova/kernel-contracts.git",
-                "reference": "1903b226c97ec321dff8a09696790cb8d632ea52"
+                "reference": "196552933f19543da5efff22fb72c030a067aec7"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/oxid-nova/kernel-contracts/zipball/1903b226c97ec321dff8a09696790cb8d632ea52",
-                "reference": "1903b226c97ec321dff8a09696790cb8d632ea52",
+                "url": "https://api.github.com/repos/oxid-nova/kernel-contracts/zipball/196552933f19543da5efff22fb72c030a067aec7",
+                "reference": "196552933f19543da5efff22fb72c030a067aec7",
                 "shasum": ""
             },
             "require": {
@@ -614,7 +614,7 @@
                 "source": "https://github.com/oxid-nova/kernel-contracts/tree/sprint-10-catalog",
                 "issues": "https://github.com/oxid-nova/kernel-contracts/issues"
             },
-            "time": "2026-12-21T09:30:06+00:00"
+            "time": "2026-12-21T09:35:03+00:00"
         },
         {
             "name": "oxid-nova/platform-contracts",
