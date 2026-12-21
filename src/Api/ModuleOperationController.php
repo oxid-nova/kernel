@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OxidNova\Kernel\Api;
 
+use LogicException;
 use OxidNova\Kernel\Problem\ApiProblem;
 use OxidNova\KernelContracts\Api\ApiOperation;
 use OxidNova\KernelContracts\Api\ApiRequest;
@@ -34,7 +35,8 @@ final readonly class ModuleOperationController
         }
         $adapter = $this->adapters->get($operation);
         if (!$adapter instanceof ApiOperation) {
-            throw ApiProblem::notImplemented();
+            // ModuleOperations::register checks the class of each adapter when the container is built.
+            throw new LogicException('The adapter of the operation ' . $operation . ' is not an ApiOperation.');
         }
 
         return self::response($adapter->handle(new ApiRequest(

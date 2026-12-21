@@ -13,7 +13,8 @@ migration.
   becomes the JSON response or the problem details (400, 404).
 - An operation without a controller of the kernel and without an adapter answers 501, as before.
 - The start stops (`ModuleNotLoadable`) when a module names an operation of the kernel, an operation that the
-  contract does not have, or an operation that another module names.
+  contract does not have, or an operation that another module names, and when the service that it names
+  for an operation is missing or is not an `ApiOperation`.
 - `Api\KernelOperations` has the controllers of the kernel. `Api\NotImplementedController` is removed.
 - **Breaking for a module:** `Module` of `kernel-contracts` 0.3.0 has the new method `apiOperations()`.
 

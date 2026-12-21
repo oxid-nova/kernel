@@ -6,6 +6,7 @@ namespace OxidNova\Kernel\Module;
 
 use OxidNova\Kernel\Api\KernelOperations;
 use OxidNova\Kernel\Api\ModuleOperationController;
+use OxidNova\KernelContracts\Api\ApiOperation;
 use OxidNova\KernelContracts\Module;
 use Symfony\Component\DependencyInjection\Compiler\ServiceLocatorTagPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -28,7 +29,7 @@ final class ModuleOperations
     {
         $adapters = array_map(
             static fn (string $service): Reference => new Reference($service),
-            self::adapters($modules, $contract),
+            self::adapters($container, $modules, $contract),
         );
         $container->getDefinition(ModuleOperationController::class)
             ->setArgument('$adapters', ServiceLocatorTagPass::register($container, $adapters));
@@ -40,12 +41,13 @@ final class ModuleOperations
      *
      * @return array<string, string> operationId => ID of the adapter service
      */
-    private static function adapters(array $modules, array $contract): array
+    private static function adapters(ContainerBuilder $container, array $modules, array $contract): array
     {
         $adapters = [];
         foreach ($modules as $module) {
             foreach ($module->apiOperations() as $operation => $service) {
                 self::check($module, $operation, $contract, $adapters);
+                self::checkAdapter($container, $module, $service);
                 $adapters[$operation] = $service;
             }
         }
@@ -70,5 +72,19 @@ final class ModuleOperations
 
             throw ModuleNotLoadable::because($module::class, $text);
         }
+    }
+
+    /**
+     * A wrong service would answer each request of the operation with an error: the start stops instead.
+     */
+    private static function checkAdapter(ContainerBuilder $container, Module $module, string $service): void
+    {
+        $class = $container->hasDefinition($service) ? $container->getDefinition($service)->getClass() : null;
+        if ($class !== null && is_a($class, ApiOperation::class, true)) {
+            return;
+        }
+        $text = sprintf('the service "%s" that the module names for an operation is not an ApiOperation.', $service);
+
+        throw ModuleNotLoadable::because($module::class, $text);
     }
 }
