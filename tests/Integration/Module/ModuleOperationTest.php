@@ -6,8 +6,11 @@ namespace OxidNova\Kernel\Tests\Integration\Module;
 
 use OxidNova\Kernel\Module\ModuleNotLoadable;
 use OxidNova\Kernel\Tests\Fixtures\Module\KernelOperationModule;
+use OxidNova\Kernel\Tests\Fixtures\Module\MissingAdapterModule;
 use OxidNova\Kernel\Tests\Fixtures\Module\ProductModule;
+use OxidNova\Kernel\Tests\Fixtures\Module\SecondProductModule;
 use OxidNova\Kernel\Tests\Fixtures\Module\UnknownOperationModule;
+use OxidNova\Kernel\Tests\Fixtures\Module\WrongAdapterModule;
 use OxidNova\Kernel\Tests\Support\Api;
 use OxidNova\Kernel\Tests\Support\Contract;
 use OxidNova\Kernel\Tests\Support\FixtureProject;
@@ -75,6 +78,36 @@ final class ModuleOperationTest extends TestCase
         $this->expectExceptionMessage('getUnicorn');
 
         Api::bootProject(FixtureProject::create()->withModule(UnknownOperationModule::class));
+    }
+
+    public function testOperationThatTwoModulesNameStopsTheBoot(): void
+    {
+        $this->expectException(ModuleNotLoadable::class);
+        $this->expectExceptionMessage('another module implements the operation "getProduct"');
+
+        $project = FixtureProject::create()
+            ->withModule(ProductModule::class)
+            ->withModule(SecondProductModule::class, 'oxid-nova/domain-second');
+        Api::bootProject($project);
+    }
+
+    /**
+     * Without the check each request of the operation gets the answer 501, as if no module had it.
+     */
+    public function testServiceThatIsNotAnAdapterStopsTheBoot(): void
+    {
+        $this->expectException(ModuleNotLoadable::class);
+        $this->expectExceptionMessage('"wrong.adapter"');
+
+        Api::bootProject(FixtureProject::create()->withModule(WrongAdapterModule::class));
+    }
+
+    public function testServiceThatTheModuleDoesNotRegisterStopsTheBoot(): void
+    {
+        $this->expectException(ModuleNotLoadable::class);
+        $this->expectExceptionMessage('"missing.adapter"');
+
+        Api::bootProject(FixtureProject::create()->withModule(MissingAdapterModule::class));
     }
 
     private static function get(string $path): Response
